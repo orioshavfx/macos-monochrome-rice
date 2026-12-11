@@ -31,14 +31,17 @@ cberry config drag_color FFFFFF
 # (drop it on another window to swap), right button resizes it from the
 # nearest corner. alt, cmd, ctrl, shift, fn, or off. While held, clicks do
 # not reach the app, so pick a key your apps do not need for clicks.
-cberry config mouse_modifier alt
+cberry config mouse_modifier shift
 cberry config mouse_action1 move
 cberry config mouse_action2 resize
 
 # Also hold this key while moving a tiled window: dropped near an edge of
 # another window, it splits that window and takes the half on that side,
 # rather than swapping with it. alt, cmd, ctrl, shift, fn, or off.
-cberry config mouse_insert_modifier cmd
+cberry config mouse_insert_modifier shift
+# Which way that split goes: auto (nearest edge), columns (left/right half,
+# vertical divider) or rows (top/bottom half). Needs the insert-axis patch.
+cberry config mouse_insert_split rows
 
 # Move the pointer to the window focused with `cberry focus` or `cberry swap`.
 cberry config mouse_follows_focus on
@@ -99,6 +102,30 @@ cberry bind 'alt - s : cberry toggle-split'
 cberry bind 'alt - e : open -a Finder'
 cberry bind 'alt - 0 : cberry balance'
 cberry bind 'alt - m : cberry zoom'
+
+# Desktops (Spaces), numbered as in Mission Control. Opt+N goes there,
+# Shift+Opt+N sends the focused window there, Ctrl+Opt+N sends it and follows.
+# Also turn on System Settings > Keyboard > Keyboard Shortcuts > Mission Control >
+# Switch to Desktop N: cberry falls back on them when it cannot switch at once.
+cberry bind 'alt - 1 : cberry space 1'
+cberry bind 'alt - 2 : cberry space 2'
+cberry bind 'alt - 3 : cberry space 3'
+cberry bind 'alt - 4 : cberry space 4'
+cberry bind 'alt - 5 : cberry space 5'
+cberry bind 'alt - 6 : cberry space 6'
+cberry bind 'shift + alt - 1 : cberry send 1'
+cberry bind 'shift + alt - 2 : cberry send 2'
+cberry bind 'shift + alt - 3 : cberry send 3'
+cberry bind 'shift + alt - 4 : cberry send 4'
+cberry bind 'shift + alt - 5 : cberry send 5'
+cberry bind 'shift + alt - 6 : cberry send 6'
+cberry bind 'ctrl + alt - 1 : cberry send 1 && cberry space 1'
+cberry bind 'ctrl + alt - 2 : cberry send 2 && cberry space 2'
+cberry bind 'ctrl + alt - 3 : cberry send 3 && cberry space 3'
+cberry bind 'ctrl + alt - 4 : cberry send 4 && cberry space 4'
+cberry bind 'ctrl + alt - 5 : cberry send 5 && cberry space 5'
+cberry bind 'ctrl + alt - 6 : cberry send 6 && cberry space 6'
+
 # Выбор обоев (opt+w): отдельное полноэкранное окно, см. wallpicker/.
 cberry rule float "wallpicker"
 cberry rule grid 20:20:4:3:12:14 "rice-settings"

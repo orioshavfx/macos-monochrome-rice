@@ -368,7 +368,7 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Building cberry (cranberry window manager, patched for non-Latin layouts)"
-cberry_patches="$(patch_hash cranberry-latin-layout.patch cranberry-split-by-size.patch)" \
+cberry_patches="$(patch_hash cranberry-latin-layout.patch cranberry-split-by-size.patch cranberry-insert-axis.patch)" \
     || die "hashing patches/cranberry-*.patch failed"
 cberry_key="rev=$CRANBERRY_REV patches=sha256:$cberry_patches"
 if stamp_current cberry "$cberry_key" "$BIN_DIR/cberry"; then
@@ -381,6 +381,7 @@ else
     fetch_source "cranberry" "https://github.com/emreekici3/cranberry/archive/$CRANBERRY_REV.tar.gz" "$CRANBERRY_URL" "$CRANBERRY_REV" "$src" || exit 1
     run "applying patches/cranberry-latin-layout.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-latin-layout.patch"
     run "applying patches/cranberry-split-by-size.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-split-by-size.patch"
+    run "applying patches/cranberry-insert-axis.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-insert-axis.patch"
     run_long "cargo build of cberry" cargo build --release --manifest-path "$src/Cargo.toml" || exit 1
     # Signed before install_binary, so an identical build compares equal to the
     # installed file and is left alone instead of being re-signed in place.

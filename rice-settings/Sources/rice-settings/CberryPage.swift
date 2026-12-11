@@ -5,6 +5,9 @@ import AppKit
 /// `cberry bind '...'` line), then runs `cberry reload`.
 final class CberryPage: NSView {
     private static let modifiers = ["alt", "cmd", "ctrl", "shift", "fn", "off"]
+    /// Values of mouse_insert_split (needs patches/cranberry-insert-axis.patch) and their labels.
+    private static let insertSplits = ["auto", "rows", "columns"]
+    private static let insertSplitLabels = ["Nearest edge", "Top / bottom", "Left / right"]
     /// Spellings of on/off that cberry accepts; the one already in the file is kept.
     private static let onOffWords: [(on: String, off: String)] = [
         ("on", "off"), ("true", "false"), ("yes", "no"), ("1", "0"),
@@ -21,6 +24,8 @@ final class CberryPage: NSView {
     private let borderHex = PageKit.valueLabel(width: 80)
     private let focusControl = ToggleView()
     private let modifierControl = CapsuleSegments(labels: CberryPage.modifiers)
+    private let insertModifierControl = CapsuleSegments(labels: CberryPage.modifiers)
+    private let insertSplitControl = CapsuleSegments(labels: CberryPage.insertSplitLabels)
     private let bindCard = CardView()
     private let status = NSTextField(wrappingLabelWithString: "")
 
@@ -72,8 +77,10 @@ final class CberryPage: NSView {
             control.target = self
             control.action = #selector(valueChanged(_:))
         }
-        modifierControl.target = self
-        modifierControl.action = #selector(valueChanged(_:))
+        for control in [modifierControl, insertModifierControl, insertSplitControl] {
+            control.target = self
+            control.action = #selector(valueChanged(_:))
+        }
         borderWell.onChange = { [weak self] in self?.colorChanged() }
         borderWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
         borderWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
@@ -96,6 +103,10 @@ final class CberryPage: NSView {
             row("Focus follows mouse", "focus_follows_mouse", "focus_follows_mouse", [focusControl],
                 symbol: "cursorarrow"),
             row("Mouse modifier key", "mouse_modifier", "mouse_modifier", [modifierControl], symbol: "option"),
+            row("Split-on-drop key", "mouse_insert_modifier: held while dropping a window splits the one under it",
+                "mouse_insert_modifier", [insertModifierControl], symbol: "rectangle.split.1x2"),
+            row("Split-on-drop direction", "mouse_insert_split: which half the dropped window takes",
+                "mouse_insert_split", [insertSplitControl], symbol: "square.split.1x2"),
         ])
         buildBindRows()
 
@@ -108,7 +119,8 @@ final class CberryPage: NSView {
                                             + "the setting is not set and is not appended. After saving, cberry reload is run.",
                                         [spacingCard]),
                         PageKit.section("Border", "The frame around the focused window.", [borderCard]),
-                        PageKit.section("Mouse", "Focus and the modifier key for mouse actions.", [mouseCard]),
+                        PageKit.section("Mouse", "Focus, the modifier key for mouse actions, and splitting a "
+                                            + "window by dropping another on it.", [mouseCard]),
                     ]),
             PageTab(name: "Keys",
                     subtitle: "~/.config/cranberry/cberryrc (cberry bind lines)",
@@ -177,7 +189,20 @@ final class CberryPage: NSView {
             default: break
             }
         }
+        // Spaces: cberry space N, cberry send N, cberry send N && cberry space N.
+        if words.count == 3, words[0] == "cberry", Int(words[2]) != nil {
+            switch words[1] {
+            case "space": return "Go to desktop \(words[2])"
+            case "send": return "Send window to desktop \(words[2])"
+            default: break
+            }
+        }
+        if words.count == 7, words[0] == "cberry", words[1] == "send", words[3] == "&&",
+           words[4] == "cberry", words[5] == "space", words[2] == words[6], Int(words[2]) != nil {
+            return "Send window to desktop \(words[2]) and follow"
+        }
         let fixed: [String: String] = [
+            "cberry space recent": "Go to last desktop",
             "cberry rotate": "Rotate layout",
             "cberry toggle-split": "Toggle split direction",
             "cberry balance": "Balance window sizes",
@@ -243,11 +268,15 @@ final class CberryPage: NSView {
         }
         if let v = values["mouse_modifier"] {
             let word = v == "none" ? "off" : v
-            if let i = Self.modifiers.firstIndex(of: word) {
-                modifierControl.selectedSegment = i
-            } else {
-                modifierControl.selectedSegment = -1
-            }
+            modifierControl.selectedSegment = Self.modifiers.firstIndex(of: word) ?? -1
+        }
+        if let v = values["mouse_insert_modifier"] {
+            let word = v == "none" ? "off" : v
+            insertModifierControl.selectedSegment = Self.modifiers.firstIndex(of: word) ?? -1
+        }
+        if let v = values["mouse_insert_split"] {
+            let word = v == "horizontal" ? "rows" : v == "vertical" ? "columns" : v
+            insertSplitControl.selectedSegment = Self.insertSplits.firstIndex(of: word) ?? -1
         }
 
         if let e = readError {
@@ -335,6 +364,15 @@ final class CberryPage: NSView {
             let word = Self.modifiers[c.selectedSegment]
             key = "mouse_modifier"
             value = (word == "off" && values[key] == "none") ? "none" : word
+        } else if let c = sender as? CapsuleSegments, c === insertModifierControl {
+            guard Self.modifiers.indices.contains(c.selectedSegment) else { return }
+            let word = Self.modifiers[c.selectedSegment]
+            key = "mouse_insert_modifier"
+            value = (word == "off" && values[key] == "none") ? "none" : word
+        } else if let c = sender as? CapsuleSegments, c === insertSplitControl {
+            guard Self.insertSplits.indices.contains(c.selectedSegment) else { return }
+            key = "mouse_insert_split"
+            value = Self.insertSplits[c.selectedSegment]
         } else {
             return
         }

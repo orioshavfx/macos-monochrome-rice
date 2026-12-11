@@ -421,6 +421,7 @@ enum CberryRc {
     static let keys = [
         "gap", "padding", "split_ratio", "resize_step",
         "border", "border_color", "focus_follows_mouse", "mouse_modifier",
+        "mouse_insert_modifier", "mouse_insert_split",
     ]
 
     /// Groups: 1 prefix up to the key, 2 key, 3 separator, 4 value, 5 trailing spaces and comment.

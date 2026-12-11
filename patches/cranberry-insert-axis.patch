@@ -1,0 +1,215 @@
+diff --git a/docs/configuration.md b/docs/configuration.md
+index db50af7..3f20ced 100644
+--- a/docs/configuration.md
++++ b/docs/configuration.md
+@@ -34,6 +34,7 @@ cberry reload
+ | `border_radius` | How round your windows' corners are, `0` to `40`; `cberry rule border_radius 0 "kitty"` sets it for one app | `12` |
+ | `mouse_modifier` | Key to hold for mouse moves and resizes: `alt`, `cmd`, `ctrl`, `shift`, `fn` or `off` | `alt` |
+ | `mouse_insert_modifier` | Also held while moving a window, dropping it splits the window under it instead of swapping: `alt`, `cmd`, `ctrl`, `shift`, `fn` or `off` | `off` |
++| `mouse_insert_split` | How a window dropped with `mouse_insert_modifier` splits the one under it: `auto` (nearest edge), `columns` (left or right half only) or `rows` (top or bottom half only) | `auto` |
+ | `mouse_action1` | Left-drag with the modifier: `move` or `resize` | `move` |
+ | `mouse_action2` | Right-drag with the modifier: `move` or `resize` | `resize` |
+ | `mouse_follows_focus` | Move the pointer to windows focused from the keyboard, `on` / `off` | `off` |
+diff --git a/docs/mouse.md b/docs/mouse.md
+index 729e8b3..d973ac9 100644
+--- a/docs/mouse.md
++++ b/docs/mouse.md
+@@ -13,6 +13,8 @@ cberry config mouse_insert_modifier cmd
+ 
+ Hold it along with `alt` and drop a window near an edge of another: that window is split in two and the dropped one takes the half on that side (the highlight shows which).
+ 
++To split only side by side (a vertical divider), or only stacked, set `cberry config mouse_insert_split columns` (or `rows`).
++
+ While `alt` is held, clicks do not reach apps. If an app needs `alt`-clicks, pick another key with `mouse_modifier`.
+ 
+ Focus follows mouse and mouse follows focus are off by default:
+diff --git a/src/config.rs b/src/config.rs
+index 87edd4d..c63e104 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -54,6 +54,9 @@ pub struct Config {
+     /// Held as well while moving a tiled window with the modifier, dropping
+     /// it on another window splits that one instead of swapping with it.
+     pub mouse_insert_modifier: Option<Modifier>,
++    /// Which way a window dropped with the insert modifier splits the one
++    /// under it: by the nearest edge, or only beside it, or only above/below.
++    pub mouse_insert_split: InsertSplit,
+     /// What dragging with the left button (with the modifier) does.
+     pub mouse_action1: MouseAction,
+     /// What dragging with the right button (with the modifier) does.
+@@ -131,6 +134,7 @@ impl Default for Config {
+             border_radius_rules: Vec::new(),
+             mouse_modifier: Some(Modifier::Alt),
+             mouse_insert_modifier: None,
++            mouse_insert_split: InsertSplit::Auto,
+             mouse_action1: MouseAction::Move,
+             mouse_action2: MouseAction::Resize,
+             mouse_follows_focus: false,
+@@ -174,6 +178,7 @@ pub const KEYS: &[&str] = &[
+     "border_radius",
+     "mouse_modifier",
+     "mouse_insert_modifier",
++    "mouse_insert_split",
+     "mouse_action1",
+     "mouse_action2",
+     "mouse_follows_focus",
+@@ -299,6 +304,36 @@ fn number<T: std::str::FromStr>(key: &str, value: &str) -> Result<T, String> {
+         .map_err(|_| format!("{key}: '{value}' is not a valid number"))
+ }
+ 
++/// How a window dropped with the insert modifier splits the one under it.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum InsertSplit {
++    /// At the edge nearest the pointer: beside, above or below.
++    Auto,
++    /// Side by side only, left or right half (a vertical divider).
++    Columns,
++    /// Stacked only, top or bottom half (a horizontal divider).
++    Rows,
++}
++
++impl InsertSplit {
++    pub fn parse(s: &str) -> Option<Self> {
++        match s {
++            "auto" => Some(Self::Auto),
++            "columns" | "vertical" => Some(Self::Columns),
++            "rows" | "horizontal" => Some(Self::Rows),
++            _ => None,
++        }
++    }
++
++    pub fn name(self) -> &'static str {
++        match self {
++            Self::Auto => "auto",
++            Self::Columns => "columns",
++            Self::Rows => "rows",
++        }
++    }
++}
++
+ fn on_off(key: &str, value: &str) -> Result<bool, String> {
+     match value {
+         "on" | "true" | "yes" | "1" => Ok(true),
+@@ -441,6 +476,12 @@ impl Config {
+                     self.mouse_insert_modifier = modifier;
+                 }
+             }
++            "mouse_insert_split" => {
++                let v = one(key, args)?;
++                self.mouse_insert_split = InsertSplit::parse(v).ok_or_else(|| {
++                    format!("{key}: expected auto, columns or rows, got '{v}'")
++                })?;
++            }
+             "mouse_action1" | "mouse_action2" => {
+                 let v = one(key, args)?;
+                 let action = MouseAction::parse(v)
+@@ -494,6 +535,7 @@ impl Config {
+                 .mouse_insert_modifier
+                 .map_or("off", Modifier::name)
+                 .to_string(),
++            "mouse_insert_split" => self.mouse_insert_split.name().to_string(),
+             "mouse_action1" => self.mouse_action1.name().to_string(),
+             "mouse_action2" => self.mouse_action2.name().to_string(),
+             _ => {
+@@ -664,6 +706,12 @@ mod tests {
+         assert_eq!(c.get("drag_color").unwrap(), "00ff0080");
+         assert!(c.set("drag_color", &["red"]).is_err());
+         assert!(c.set("drag_color", &["12345"]).is_err());
++        assert_eq!(c.get("mouse_insert_split").unwrap(), "auto");
++        c.set("mouse_insert_split", &["columns"]).unwrap();
++        assert_eq!(c.mouse_insert_split, InsertSplit::Columns);
++        c.set("mouse_insert_split", &["horizontal"]).unwrap();
++        assert_eq!(c.get("mouse_insert_split").unwrap(), "rows");
++        assert!(c.set("mouse_insert_split", &["diagonal"]).is_err());
+         c.set("drag_swap", &["off"]).unwrap();
+         assert!(!c.drag_swap);
+         assert!(c.set("drag_swap", &["maybe"]).is_err());
+diff --git a/src/geometry.rs b/src/geometry.rs
+index 8890732..9833ab5 100644
+--- a/src/geometry.rs
++++ b/src/geometry.rs
+@@ -65,6 +65,24 @@ impl Rect {
+         }
+     }
+ 
++    /// The nearer of the left and right edges to (`x`, `y`).
++    pub fn nearest_column_side(&self, x: f32) -> Direction {
++        if x < self.center().0 {
++            Direction::Left
++        } else {
++            Direction::Right
++        }
++    }
++
++    /// The nearer of the top and bottom edges to (`x`, `y`).
++    pub fn nearest_row_side(&self, y: f32) -> Direction {
++        if y < self.center().1 {
++            Direction::Up
++        } else {
++            Direction::Down
++        }
++    }
++
+     /// The half of this rect on `side`.
+     pub fn half(&self, side: Direction) -> Rect {
+         let (hw, hh) = (self.w / 2, self.h / 2);
+diff --git a/src/manager.rs b/src/manager.rs
+index c76f90e..43756c7 100644
+--- a/src/manager.rs
++++ b/src/manager.rs
+@@ -7,7 +7,7 @@ use log::{debug, info, warn};
+ 
+ use crate::bsp::{self, BspTree, WinId};
+ use crate::command::{Command, DisplayTarget, Zoom};
+-use crate::config::{Config, MouseAction, app_matches};
++use crate::config::{Config, InsertSplit, MouseAction, app_matches};
+ use crate::geometry::{Direction, Rect};
+ use crate::motion::Mover;
+ use crate::platform::{
+@@ -2009,7 +2009,11 @@ impl<B: Backend> Manager<B> {
+         let insert = insert || under.is_some_and(|(id, _, _)| !self.tree.contains(id));
+         let side = under
+             .filter(|_| insert)
+-            .map(|(_, _, frame)| frame.nearest_side(x, y));
++            .map(|(_, _, frame)| match self.config.mouse_insert_split {
++                InsertSplit::Auto => frame.nearest_side(x, y),
++                InsertSplit::Columns => frame.nearest_column_side(x),
++                InsertSplit::Rows => frame.nearest_row_side(y),
++            });
+         self.set_overlay(under.map(|(id, _, frame)| Overlay {
+             rect: side.map_or(frame, |s| frame.half(s)),
+             above: id,
+@@ -4063,6 +4067,33 @@ pub(crate) mod tests {
+         assert_eq!(m.backend().frame(3), Rect::new(505, 25, 495, 600));
+     }
+ 
++    #[test]
++    fn insert_split_columns_puts_it_beside_even_near_the_top() {
++        let mut m = left_one_right_two();
++        m.execute(&Command::parse("config mouse_insert_split columns").unwrap())
++            .unwrap();
++        m.backend.held = vec![Modifier::Cmd];
++        // Near the top edge of window 1, a little left of its middle.
++        gesture(&mut m, MouseButton::Left, (700.0, 150.0), &[(200.0, 40.0)]);
++        let (new, old) = (m.backend().frame(2), m.backend().frame(1));
++        assert_eq!((new.y, new.h), (old.y, old.h), "side by side: {new:?} {old:?}");
++        assert!(new.x < old.x, "dropped left of the middle goes left");
++        assert_eq!(new.h, 600);
++    }
++
++    #[test]
++    fn insert_split_rows_puts_it_above_or_below_even_near_a_side() {
++        let mut m = left_one_right_two();
++        m.execute(&Command::parse("config mouse_insert_split rows").unwrap())
++            .unwrap();
++        m.backend.held = vec![Modifier::Cmd];
++        // Near the left edge of window 1, below its middle.
++        gesture(&mut m, MouseButton::Left, (700.0, 150.0), &[(20.0, 500.0)]);
++        let (new, old) = (m.backend().frame(2), m.backend().frame(1));
++        assert_eq!((new.x, new.w), (old.x, old.w), "stacked: {new:?} {old:?}");
++        assert!(new.y > old.y, "dropped below the middle goes below");
++    }
++
+     #[test]
+     fn insert_drag_onto_a_side_goes_beside() {
+         let mut m = left_one_right_two();

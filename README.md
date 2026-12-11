@@ -28,6 +28,10 @@ macOS only. sysviz needs macOS 14.2 or newer.
 | Cmd + Enter | open a new kitty window |
 | Opt + E | open Finder |
 | Opt + U | open Rice Settings |
+| Opt + 1…6 | go to desktop 1…6 |
+| Shift + Opt + 1…6 | send the focused window to desktop 1…6 |
+| Ctrl + Opt + 1…6 | send the focused window there and go with it |
+| Shift + drag a window onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
 | Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers`. Left/Right to move, Return sets the picture on every display and Space, Escape closes |
 
 ## Install
@@ -47,7 +51,7 @@ The script is safe to run again. It may ask for your password (Homebrew installe
 | Homebrew (if missing, official installer from brew.sh) | `/opt/homebrew` |
 | Brewfile: fish, fastfetch, cmatrix, bat, fd, lsd, btop, tty-clock, neovim, ripgrep, zoxide, mole, go, rust; casks kitty, zotero, font-hasklug-nerd-font | Homebrew |
 | fisher (fetched from GitHub) and the plugins in `configs/fish/fish_plugins` | `~/.config/fish` |
-| `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` | `~/bin/cberry` |
+| `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` + `patches/cranberry-insert-axis.patch` | `~/bin/cberry` |
 | `musicplayer`, built from AppleMusicTUI `eb796cc` + `patches/applemusictui.patch` | `~/bin/musicplayer` |
 | `sysviz`, built from sysviz `v0.2.0` | `~/bin/sysviz` |
 | Rice Settings app (sources in `rice-settings/`) | `~/Applications/rice-settings.app`, sources in `~/bin/rice-settings` |
@@ -62,8 +66,9 @@ Existing files that differ are saved first as `<file>.bak-<timestamp>`. Nothing 
 
 1. **Accessibility for cberry.** System Settings > Privacy & Security > Accessibility: add `~/bin/cberry`, then run `~/bin/cberry restart`. After each re-run of the installer the binary is rebuilt: remove it from the list, add it again, restart.
 2. **Hide Others shortcut.** macOS uses Cmd+Opt+H for Hide Others, which clashes with the cberry `cmd + alt - h` resize bind. In System Settings > Keyboard > Keyboard Shortcuts > App Shortcuts, add for All Applications the menu title `Hide Others` with Ctrl+Shift+Cmd+H.
-3. **Font.** kitty uses Hasklug Nerd Font (installed by the Brewfile). To use another one, change `font_family` in `~/.config/kitty/kitty.conf` or pick it in Rice Settings.
-4. Open kitty, then press Opt+U or type `setup`.
+3. **Desktop shortcuts.** Create desktops 1–6 in Mission Control and turn on System Settings > Keyboard > Keyboard Shortcuts > Mission Control > Switch to Desktop 1…6; cberry falls back on them when it cannot switch at once.
+4. **Font.** kitty uses Hasklug Nerd Font (installed by the Brewfile). To use another one, change `font_family` in `~/.config/kitty/kitty.conf` or pick it in Rice Settings.
+5. Open kitty, then press Opt+U or type `setup`.
 
 On first use macOS also asks to let your terminal capture system audio (sysviz) and control Music (musicplayer). The lyrics view sends the track title and artist to [lrclib.net](https://lrclib.net).
 
