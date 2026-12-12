@@ -31,7 +31,7 @@ macOS only. sysviz needs macOS 14.2 or newer.
 | Opt + 1…6 | go to desktop 1…6 |
 | Shift + Opt + 1…6 | send the focused window to desktop 1…6 |
 | Ctrl + Opt + 1…6 | send the focused window there and go with it |
-| Shift + drag a window onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
+| Shift + drag a window by its title bar onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
 | Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers`. Left/Right to move, Return sets the picture on every display and Space, Escape closes |
 
 ## Install

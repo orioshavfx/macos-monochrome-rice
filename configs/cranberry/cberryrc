@@ -31,13 +31,14 @@ cberry config drag_color FFFFFF
 # (drop it on another window to swap), right button resizes it from the
 # nearest corner. alt, cmd, ctrl, shift, fn, or off. While held, clicks do
 # not reach the app, so pick a key your apps do not need for clicks.
-cberry config mouse_modifier shift
+cberry config mouse_modifier fn
 cberry config mouse_action1 move
 cberry config mouse_action2 resize
 
-# Also hold this key while moving a tiled window: dropped near an edge of
-# another window, it splits that window and takes the half on that side,
-# rather than swapping with it. alt, cmd, ctrl, shift, fn, or off.
+# Hold this key while dragging a tiled window by its title bar (or with the
+# key above): dropped on another window, it splits that window and takes the
+# half on that side, rather than swapping with it. Only drags are taken, so
+# Shift-clicks still reach apps. alt, cmd, ctrl, shift, fn, or off.
 cberry config mouse_insert_modifier shift
 # Which way that split goes: auto (nearest edge), columns (left/right half,
 # vertical divider) or rows (top/bottom half). Needs the insert-axis patch.

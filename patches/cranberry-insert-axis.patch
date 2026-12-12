@@ -11,13 +11,15 @@ index db50af7..3f20ced 100644
  | `mouse_action2` | Right-drag with the modifier: `move` or `resize` | `resize` |
  | `mouse_follows_focus` | Move the pointer to windows focused from the keyboard, `on` / `off` | `off` |
 diff --git a/docs/mouse.md b/docs/mouse.md
-index 729e8b3..d973ac9 100644
+index 729e8b3..05f6c8e 100644
 --- a/docs/mouse.md
 +++ b/docs/mouse.md
-@@ -13,6 +13,8 @@ cberry config mouse_insert_modifier cmd
+@@ -13,6 +13,10 @@ cberry config mouse_insert_modifier cmd
  
  Hold it along with `alt` and drop a window near an edge of another: that window is split in two and the dropped one takes the half on that side (the highlight shows which).
  
++The insert key works on a window dragged by its title bar too, with no `mouse_modifier` held: dropped on another window, it splits that one instead of swapping with it.
++
 +To split only side by side (a vertical divider), or only stacked, set `cberry config mouse_insert_split columns` (or `rows`).
 +
  While `alt` is held, clicks do not reach apps. If an app needs `alt`-clicks, pick another key with `mouse_modifier`.
@@ -154,7 +156,7 @@ index 8890732..9833ab5 100644
      pub fn half(&self, side: Direction) -> Rect {
          let (hw, hh) = (self.w / 2, self.h / 2);
 diff --git a/src/manager.rs b/src/manager.rs
-index c76f90e..43756c7 100644
+index c76f90e..c0050ae 100644
 --- a/src/manager.rs
 +++ b/src/manager.rs
 @@ -7,7 +7,7 @@ use log::{debug, info, warn};
@@ -166,7 +168,22 @@ index c76f90e..43756c7 100644
  use crate::geometry::{Direction, Rect};
  use crate::motion::Mover;
  use crate::platform::{
-@@ -2009,7 +2009,11 @@ impl<B: Backend> Manager<B> {
+@@ -1748,7 +1748,13 @@ impl<B: Backend> Manager<B> {
+                 let Some(cursor) = self.backend.cursor() else {
+                     return;
+                 };
+-                let (target, side) = self.show_drop_target(win, (target, side), cursor, false);
++                // Held while dragging by the title bar, the insert key splits
++                // the window under the pointer rather than swapping with it.
++                let insert = self
++                    .config
++                    .mouse_insert_modifier
++                    .is_some_and(|k| self.backend.modifier_held(k));
++                let (target, side) = self.show_drop_target(win, (target, side), cursor, insert);
+                 self.drag = Drag::Moving { win, target, side };
+             }
+             Drag::None | Drag::Other | Drag::Gesture(_) => {}
+@@ -2009,7 +2015,11 @@ impl<B: Backend> Manager<B> {
          let insert = insert || under.is_some_and(|(id, _, _)| !self.tree.contains(id));
          let side = under
              .filter(|_| insert)
@@ -179,7 +196,66 @@ index c76f90e..43756c7 100644
          self.set_overlay(under.map(|(id, _, frame)| Overlay {
              rect: side.map_or(frame, |s| frame.half(s)),
              above: id,
-@@ -4063,6 +4067,33 @@ pub(crate) mod tests {
+@@ -2056,8 +2066,20 @@ impl<B: Backend> Manager<B> {
+                     }
+                     Some(other) => {
+                         let mut tree = self.tree.clone();
+-                        tree.swap(win, other);
+-                        info!("swapping window {win} with {other}");
++                        match side {
++                            Some(side) => {
++                                tree.remove(win);
++                                tree.insert_at(win, other, side);
++                                info!("putting window {win} {side:?} of {other}");
++                            }
++                            None => {
++                                tree.swap(win, other);
++                                info!("swapping window {win} with {other}");
++                            }
++                        }
++                        if self.zoomed.is_some_and(|(w, _)| w == win || w == other) {
++                            self.zoomed = None;
++                        }
+                         self.tree = tree;
+                     }
+                     None => debug!("window {win} dropped on no window; returning it"),
+@@ -3673,6 +3695,35 @@ pub(crate) mod tests {
+         assert_eq!(m.backend().frame(1), Rect::new(0, 25, 495, 295));
+     }
+ 
++    #[test]
++    fn title_bar_drag_with_the_insert_key_splits_instead_of_swapping() {
++        let mut m = three_windows();
++        m.execute(&Command::parse("config mouse_insert_modifier shift").unwrap())
++            .unwrap();
++        m.execute(&Command::parse("config mouse_insert_split rows").unwrap())
++            .unwrap();
++        let finder = m.backend().frame(3);
++        m.backend.held = vec![Modifier::Shift];
++
++        // Claude by its title bar, over the top half of Finder.
++        m.backend.cursor = (700.0, 35.0);
++        m.backend.mouse = true;
++        m.track_pointer();
++        m.backend.set_frame(2, Rect::new(300, 300, 495, 600));
++        m.backend.cursor = (200.0, 400.0);
++        m.track_pointer();
++        let overlay = m.backend().overlay.expect("half of Finder highlighted");
++        assert_eq!(overlay.above, 3);
++        assert_eq!(overlay.rect, finder.half(Direction::Up));
++
++        m.backend.mouse = false;
++        m.track_pointer();
++        settle(&mut m);
++        let (claude, finder) = (m.backend().frame(2), m.backend().frame(3));
++        assert_eq!((claude.x, claude.w), (finder.x, finder.w), "{claude:?} {finder:?}");
++        assert!(claude.y < finder.y, "Claude above Finder: {claude:?} {finder:?}");
++    }
++
+     #[test]
+     fn dropping_on_its_own_slot_returns_the_window() {
+         let mut m = three_windows();
+@@ -4063,6 +4114,33 @@ pub(crate) mod tests {
          assert_eq!(m.backend().frame(3), Rect::new(505, 25, 495, 600));
      }
  
