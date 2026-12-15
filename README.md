@@ -109,7 +109,7 @@ The app opens on Overview; the window is 60% of the screen wide and 70% high. Pa
 
 - **Overview**: the build (version, commit, build time, macOS), which parts are installed in `~/bin`, and **Updates**. When the app opens it checks GitHub for new commits of the checkout you installed from. If there are any, **Update** opens kitty running `./install.sh --update` there (pull, rebuild what changed, open the app again) and closes the app.
 - **Keybinds**: a cheatsheet of every bind in `cberryrc` (windows, desktops, apps) and the mouse actions. Also opens with Cmd+Opt+/ on the desktop.
-- **Terminal**: kitty font, opacity, cursor and colours; fish aliases: rename, delete (Delete) and add.
+- **Terminal**: kitty font, opacity, background colour, cursor and colours (every change reloads the open kitty windows); fish aliases: rename, delete (Delete) and add.
 - **WM (Cranberry)**: gaps, padding, split ratio, border, the mouse keys and the split-on-drop direction; on the **Keys** tab every bind: type or record a new combo, **Edit** its command, **Delete** it, or add a new bind (combo + any `cberry` or shell command). Keys: letters, digits, named keys (return, tab, space, arrows, f1-f20, ...) and any other key by its code, e.g. `0x2c` for `/`. Each change runs `cberry reload`.
 - **Wallpaper**, **sysviz**, **fastfetch**, **App**.
 

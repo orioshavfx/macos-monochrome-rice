@@ -47,6 +47,10 @@ final class TerminalPage: NSView {
     private let opacitySlider = NSSlider(value: 1, minValue: 0, maxValue: 1, target: nil, action: nil)
     private let opacityValue = PageKit.valueLabel()
     private let cursorControl = CapsuleSegments(labels: ["Block", "Beam", "Underline"])
+    /// The background colour (current-theme.conf) on the kitty settings card; the same value as the
+    /// Background row of the colour drawer.
+    private let backgroundWell = ColorWell()
+    private let backgroundHex = PageKit.valueLabel(width: 80)
     private let aliasCard = CardView()
     private let newNameField = NSTextField(string: "")
     private let newCommandField = NSTextField(string: "")
@@ -96,12 +100,21 @@ final class TerminalPage: NSView {
         fontField.widthAnchor.constraint(equalToConstant: 260).isActive = true
         cursorControl.target = self
         cursorControl.action = #selector(kittyChanged(_:))
+        backgroundWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        backgroundWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        backgroundWell.onChange = { [weak self] in
+            guard let self = self, let well = self.colorWells["background"] else { return }
+            well.color = self.backgroundWell.color
+            self.colorChanged("background")
+        }
 
         let kittySettings = CardView(rows: [
             PageKit.settingRow("Font size", "font_size", [sizeSlider, sizeValue], symbol: "textformat.size"),
             PageKit.settingRow("Font", "font_family", [fontField], symbol: "textformat"),
             PageKit.settingRow("Background opacity", "background_opacity", [opacitySlider, opacityValue],
                                symbol: "circle.lefthalf.filled"),
+            PageKit.settingRow("Background colour", "background in current-theme.conf",
+                               [backgroundWell, backgroundHex], symbol: "paintbrush"),
             PageKit.settingRow("Cursor shape", "cursor_shape", [cursorControl], symbol: "character.cursor.ibeam"),
         ])
         let interfaceCard = CardView(rows: Self.interfaceColorKeys.map { colorRow($0) })
@@ -156,10 +169,10 @@ final class TerminalPage: NSView {
                     subtitle: "~/.config/kitty/kitty.conf and ~/.config/kitty/current-theme.conf",
                     sections: [
                         PageKit.section("Font and window",
-                                        "kitty.conf. To see changes, reload the kitty config: ctrl+cmd+, or kill -SIGUSR1 <kitty pid>.",
+                                        "kitty.conf. Every change reloads the running kitty windows.",
                                         [kittySettings]),
                         PageKit.section("Colours",
-                                        "current-theme.conf. Applies after kitty reloads (ctrl+cmd+, or new window).",
+                                        "current-theme.conf. Every change reloads the running kitty windows.",
                                         [colourCard]),
                     ]),
             PageTab(name: "fish",
@@ -177,7 +190,7 @@ final class TerminalPage: NSView {
         ]
         colorDrawer = DrawerView(
             title: "kitty colours",
-            subtitle: "~/.config/kitty/current-theme.conf. Applies after kitty reloads (ctrl+cmd+, or new window).",
+            subtitle: "~/.config/kitty/current-theme.conf. Every change reloads the running kitty windows.",
             sections: [
                 PageKit.section("Interface colours", "", [interfaceCard]),
                 PageKit.section("Terminal palette", "The 16 terminal colours.", [paletteCard]),
@@ -327,6 +340,7 @@ final class TerminalPage: NSView {
         } catch {
             for well in colorWells.values { well.isEnabled = false }
             for label in colorHexLabels.values { label.stringValue = "—" }
+            syncBackgroundRow()
             return "Could not read current-theme.conf: \(error.localizedDescription)"
         }
         for key in KittyTheme.keys {
@@ -341,7 +355,36 @@ final class TerminalPage: NSView {
                 label.stringValue = "not set in current-theme.conf"
             }
         }
+        syncBackgroundRow()
         return nil
+    }
+
+    /// The Background colour row of the kitty card shows the same value as the drawer's Background row.
+    private func syncBackgroundRow() {
+        if let hex = colorValues["background"], let color = NSColor(hex: hex) {
+            backgroundWell.color = color
+            backgroundWell.isEnabled = true
+            backgroundHex.stringValue = "#" + hex
+        } else {
+            backgroundWell.isEnabled = false
+            backgroundHex.stringValue = "—"
+        }
+    }
+
+    /// Makes every running kitty read its config again (kitty reloads on SIGUSR1), so a change shows at once.
+    /// Returns false when no kitty is running.
+    @discardableResult
+    private func reloadKitty() -> Bool {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        process.arguments = ["-USR1", "-x", "kitty"]
+        do {
+            try process.run()
+            process.waitUntilExit()
+            return process.terminationStatus == 0
+        } catch {
+            return false
+        }
     }
 
     /// Rebuilds the alias card from config.fish and keeps the lines for addAlias.
@@ -428,7 +471,8 @@ final class TerminalPage: NSView {
         }
         do {
             if try KittyConf.write(key, value) {
-                status.stringValue = "Saved: \(key) \(value) in ~/.config/kitty/kitty.conf"
+                status.stringValue = "Saved: \(key) \(value) in ~/.config/kitty/kitty.conf."
+                    + (reloadKitty() ? " kitty reloaded." : " Applies when kitty starts.")
             }
             if key == "font_family" {
                 fontRaw = value
@@ -451,10 +495,13 @@ final class TerminalPage: NSView {
                 let written = KittyTheme.read(key, in: lines) ?? hex
                 colorValues[key] = written
                 colorHexLabels[key]?.stringValue = "#" + written
-                status.stringValue = "Saved: \(key) #\(written). Applies after kitty reloads (ctrl+cmd+, or new window)."
+                if key == "background" { syncBackgroundRow() }
+                status.stringValue = "Saved: \(key) #\(written)."
+                    + (reloadKitty() ? " kitty reloaded." : " Applies when kitty starts.")
             }
         } catch {
             well.color = NSColor(hex: current) ?? well.color
+            if key == "background" { syncBackgroundRow() }
             status.stringValue = "Could not save \(key): \(error.localizedDescription)"
         }
     }
