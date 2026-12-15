@@ -932,7 +932,7 @@ enum AppConf {
 /// `folder = "~/Pictures/Wallpapers"` and `accent = "#rrggbb"`. Each key is one line; the last one wins.
 enum WallpickerConf {
     static let file = ConfigFile(".config/wallpicker/config.toml")
-    static let defaultFolder = "~/Pictures/Wallpapers"
+    static let defaultFolder = "~/Pictures/Wallpapers/monochrome"
     static let defaultAccent = "#ffffff"
 
     private static func keyIndex(_ key: String, in lines: [String]) -> Int? {

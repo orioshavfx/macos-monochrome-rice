@@ -34,7 +34,7 @@ macOS only. sysviz needs macOS 14.2 or newer.
 | Shift + Opt + 1…6 | send the focused window to desktop 1…6 |
 | Ctrl + Opt + 1…6 | send the focused window there and go with it |
 | Shift + drag a window by its title bar onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
-| Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers`. Left/Right to move, Return sets the picture on every display and Space, Escape closes. On the desktop only |
+| Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers/monochrome`. Left/Right to move, Return sets the picture on every display and Space, Escape closes. On the desktop only |
 
 "On the desktop only": the bind works while the desktop has focus (click an empty part of it). Inside an app the key press goes to the app as usual. `~/bin/on-desktop` does the check; put it in front of any bind command to get the same behaviour.
 
@@ -60,11 +60,13 @@ The script is safe to run again. It may ask for your password (Homebrew installe
 | `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` + `patches/cranberry-insert-axis.patch` | `~/bin/cberry` |
 | `musicplayer`, built from AppleMusicTUI `eb796cc` + `patches/applemusictui.patch` | `~/bin/musicplayer` |
 | `sysviz`, built from sysviz `v0.2.0` | `~/bin/sysviz` |
+| `configs/btop` (a grey btop theme, `themes/monochrome.theme`) and `configs/wallpicker` | `~/.config/btop`, `~/.config/wallpicker` |
 | Rice Settings app (sources in `rice-settings/`) | `~/Applications/rice-settings.app`, sources in `~/bin/rice-settings` |
 | `configs/kitty`, `fish`, `cranberry`, `fastfetch`, `sysviz`, `rice-settings`, `nvim` | `~/.config/<name>/` |
 | `configs/bin/on-desktop` (runs a command only while the desktop has focus) | `~/bin/on-desktop` |
 | LazyVim and its plugins (`nvim --headless "+Lazy! sync"`; skipped with a warning when offline, then nvim fetches them on first start) | `~/.local/share/nvim/lazy` |
 | [wallpicker](https://github.com/orioshavfx/Wallpicker) (Swift app for opt+w, fetched at a pinned commit and built like cberry; skipped with a warning if it does not build) | `~/bin/wallpicker` |
+| Sublime Text: `Theme - Gravity` (via Package Control), UI theme Gravity, colour scheme Monokai Gravity; VSCodium: `cweijan.onedark-modern`, theme One Dark Modern. Only the theme keys of their settings are changed, after a backup; skipped if the editor is not installed | the editors' settings |
 | cberry login service (`cberry install`, `cberry start`) | `~/Library/LaunchAgents` |
 | `eval "$(brew shellenv)"`, only if missing, so kitty finds fish | `~/.zprofile` |
 
@@ -84,7 +86,7 @@ On first use macOS also asks to let your terminal capture system audio (sysviz) 
 
 Opt+W opens **wallpicker**, a separate full-screen carousel. It starts on the wallpaper that is set now, shows the previous and next pictures on either side, and labels each one with its filename. The source lives in its own repository, [orioshavfx/Wallpicker](https://github.com/orioshavfx/Wallpicker), and can be built on its own too.
 
-- Pictures come from `~/Pictures/Wallpapers` by default. The folder and the carousel accent colour are set on the Wallpaper page of Rice Settings (saved to `~/.config/wallpicker/config.toml`).
+- Each theme has its own folder: this rice uses `~/Pictures/Wallpapers/monochrome` (the installer creates it and sets it in `~/.config/wallpicker/config.toml`). Pictures in the repo's `wallpapers/` folder are copied there on install; pictures already there are never overwritten. The folder and the carousel accent colour can be changed on the Wallpaper page of Rice Settings.
 - Left and Right move through the carousel. Return sets the picture on every display and every Space. Escape closes without changing anything.
 - Return writes the picture into macOS's wallpaper store (`~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`) and restarts WallpaperAgent. Before each change the store is copied to `~/.local/state/monochrome-macos-rice/wallpaper-backup`, so the original can be copied back by hand.
 - If macOS refuses the write, allow `wallpicker` under Privacy & Security > Full Disk Access.

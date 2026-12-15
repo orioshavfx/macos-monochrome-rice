@@ -40,6 +40,18 @@ LOG_DIR="$STATE_DIR/logs"
 BUILD_STAMP_DIR="$STATE_DIR/build"
 START_TIME="$(date +%s)"
 
+# The colour theme of this rice. Its wallpapers live in ~/Pictures/Wallpapers/$THEME_NAME.
+THEME_NAME="monochrome"
+WALLPAPER_DIR="$HOME/Pictures/Wallpapers/$THEME_NAME"
+# Editor themes of this rice: Sublime Text packages (installed by Package Control on its next start),
+# UI theme and colour scheme; VSCodium extensions (from Open VSX) and theme.
+SUBLIME_PACKAGES=("Theme - Gravity")
+SUBLIME_THEME="Gravity.sublime-theme"
+SUBLIME_SCHEME="Monokai Gravity.sublime-color-scheme"
+VSCODIUM_EXTENSIONS=(cweijan.onedark-modern)
+VSCODIUM_THEME="One Dark Modern"
+VSCODIUM_ICONS=""
+
 CRANBERRY_URL="https://github.com/emreekici3/cranberry.git"
 CRANBERRY_REV="42b5ed9"
 AMT_URL="https://github.com/sebasreateguib/AppleMusicTUI.git"
@@ -520,6 +532,8 @@ while IFS= read -r -d '' file; do
         fastfetch)     target="$HOME/.config/fastfetch/$rest" ;;
         sysviz)        target="$HOME/.config/sysviz/$rest" ;;
         nvim)          target="$HOME/.config/nvim/$rest" ;;
+        wallpicker)    target="$HOME/.config/wallpicker/$rest" ;;
+        btop)          target="$HOME/.config/btop/$rest" ;;
         rice-settings) target="$HOME/.config/rice-settings/$rest" ;;
         bin)           target="$HOME/bin/$rest" ;;
         *) die "configs/$rel: no target known for configs/$top" ;;
@@ -535,6 +549,65 @@ done < <(find "$REPO_DIR/rice-settings" -type f ! -name '.DS_Store' ! -path '*/.
 run "recording the build commit" sh -c 'printf "%s\n" "$1" >"$2"' sh "$build_commit" "$HOME/bin/rice-settings/BUILD_COMMIT"
 # Rice Settings > Overview > Updates checks this checkout for new commits and runs install.sh --update in it.
 run "recording the checkout" sh -c 'mkdir -p "$(dirname "$2")" && printf "%s\n" "$1" >"$2"' sh "$REPO_DIR" "$STATE_DIR/repo"
+
+# ---------------------------------------------------------------------------
+step "Wallpapers ($THEME_NAME)"
+# Each theme has its own folder; wallpicker (configs/wallpicker/config.toml) shows this one.
+run "creating $WALLPAPER_DIR" mkdir -p "$WALLPAPER_DIR"
+wp_new=0
+while IFS= read -r -d '' file; do
+    name="$(basename "$file")"
+    if [ -e "$WALLPAPER_DIR/$name" ]; then
+        continue
+    fi
+    run "copying $name" cp "$file" "$WALLPAPER_DIR/$name"
+    wp_new=$((wp_new + 1))
+done < <(find "$REPO_DIR/wallpapers" -maxdepth 1 -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \
+    -o -iname '*.heic' -o -iname '*.webp' \) -print0 2>/dev/null)
+info "wallpapers: $wp_new new in $WALLPAPER_DIR"
+
+# ---------------------------------------------------------------------------
+step "Editor themes (Sublime Text, VSCodium)"
+# Only the theme keys are changed in the editors' own settings files, after a backup; other settings stay.
+# Skipped for an editor that is not installed. Not fatal.
+edit_setting() {
+    local file="$1"; shift
+    if [ -e "$file" ]; then
+        local bak
+        bak="$(backup_name "$file")"
+        cp -p "$file" "$bak" && info "backup     $bak"
+    fi
+    python3 "$REPO_DIR/scripts/editor-setting.py" "$file" "$@" | sed 's/^/      /' \
+        || warn "could not change $file"
+}
+SUBLIME_USER="$HOME/Library/Application Support/Sublime Text/Packages/User"
+if [ -d "$SUBLIME_USER" ]; then
+    for pkg in "${SUBLIME_PACKAGES[@]}"; do
+        edit_setting "$SUBLIME_USER/Package Control.sublime-settings" add-to-list installed_packages "$pkg"
+    done
+    edit_setting "$SUBLIME_USER/Preferences.sublime-settings" set theme "$SUBLIME_THEME" color_scheme "$SUBLIME_SCHEME"
+    info "Sublime Text: Package Control installs ${SUBLIME_PACKAGES[*]} when Sublime starts"
+else
+    info "Sublime Text not found; skipped."
+fi
+CODIUM="$(command -v codium || true)"
+if [ -z "$CODIUM" ] && [ -x "/Applications/VSCodium.app/Contents/Resources/app/bin/codium" ]; then
+    CODIUM="/Applications/VSCodium.app/Contents/Resources/app/bin/codium"
+fi
+if [ -n "$CODIUM" ]; then
+    for ext in "${VSCODIUM_EXTENSIONS[@]}"; do
+        run_long "VSCodium extension $ext" "$CODIUM" --install-extension "$ext" \
+            || warn "VSCodium could not install $ext; install it from the Extensions view."
+    done
+    vs_settings="$HOME/Library/Application Support/VSCodium/User/settings.json"
+    if [ -n "$VSCODIUM_ICONS" ]; then
+        edit_setting "$vs_settings" set workbench.colorTheme "$VSCODIUM_THEME" workbench.iconTheme "$VSCODIUM_ICONS"
+    else
+        edit_setting "$vs_settings" set workbench.colorTheme "$VSCODIUM_THEME"
+    fi
+else
+    info "VSCodium not found; skipped."
+fi
 
 # ---------------------------------------------------------------------------
 step "Neovim plugins (LazyVim)"

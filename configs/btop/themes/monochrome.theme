@@ -1,0 +1,86 @@
+# Monochrome btop theme for the monochrome rice: Catppuccin Mocha's btop theme
+# (https://github.com/catppuccin/btop, MIT) with every colour turned into the grey of the same lightness.
+
+# Main background, empty for terminal default, need to be empty if you want transparent background
+theme[main_bg]=""
+
+# Main text color
+theme[main_fg]="#d6d6d6"
+
+# Title color for boxes
+theme[title]="#d6d6d6"
+
+# Highlight color for keyboard shortcuts
+theme[hi_fg]="#b0b0b0"
+
+# Background color of selected item in processes box
+theme[selected_bg]="#484848"
+
+# Foreground color of selected item in processes box
+theme[selected_fg]="#b0b0b0"
+
+# Color of inactive/disabled text
+theme[inactive_fg]="#858585"
+
+# Color of text appearing on top of graphs, i.e uptime and current network graph scaling
+theme[graph_text]="#e4e4e4"
+
+# Background color of the percentage meters
+theme[meter_bg]="#484848"
+
+# Misc colors for processes box including mini cpu graphs, details memory graph and details status text
+theme[proc_misc]="#e4e4e4"
+
+# CPU, Memory, Network, Proc box outline colors
+theme[cpu_box]="#b4b4b4" #Mauve
+theme[mem_box]="#d1d1d1" #Green
+theme[net_box]="#b1b1b1" #Maroon
+theme[proc_box]="#b0b0b0" #Blue
+
+# Box divider line and small boxes line color
+theme[div_line]="#717171"
+
+# Temperature graph color (Green -> Yellow -> Red)
+theme[temp_start]="#d1d1d1"
+theme[temp_mid]="#e3e3e3"
+theme[temp_end]="#a3a3a3"
+
+# CPU graph colors (Teal -> Lavender)
+theme[cpu_start]="#d0d0d0"
+theme[cpu_mid]="#b8b8b8"
+theme[cpu_end]="#c0c0c0"
+
+# Mem/Disk free meter (Mauve -> Lavender -> Blue)
+theme[free_start]="#b4b4b4"
+theme[free_mid]="#c0c0c0"
+theme[free_end]="#b0b0b0"
+
+# Mem/Disk cached meter (Sapphire -> Lavender)
+theme[cached_start]="#b8b8b8"
+theme[cached_mid]="#b0b0b0"
+theme[cached_end]="#c0c0c0"
+
+# Mem/Disk available meter (Peach -> Red)
+theme[available_start]="#bfbfbf"
+theme[available_mid]="#b1b1b1"
+theme[available_end]="#a3a3a3"
+
+# Mem/Disk used meter (Green -> Sky)
+theme[used_start]="#d1d1d1"
+theme[used_mid]="#d0d0d0"
+theme[used_end]="#cbcbcb"
+
+# Download graph colors (Peach -> Red)
+theme[download_start]="#bfbfbf"
+theme[download_mid]="#b1b1b1"
+theme[download_end]="#a3a3a3"
+
+# Upload graph colors (Green -> Sky)
+theme[upload_start]="#d1d1d1"
+theme[upload_mid]="#d0d0d0"
+theme[upload_end]="#cbcbcb"
+
+# Process box color gradient for threads, mem and cpu usage (Sapphire -> Mauve)
+theme[process_start]="#b8b8b8"
+theme[process_mid]="#c0c0c0"
+theme[process_end]="#b4b4b4"
