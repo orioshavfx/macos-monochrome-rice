@@ -126,6 +126,10 @@ cberry bind 'ctrl + alt - 3 : cberry send 3 && cberry space 3'
 cberry bind 'ctrl + alt - 4 : cberry send 4 && cberry space 4'
 cberry bind 'ctrl + alt - 5 : cberry send 5 && cberry space 5'
 cberry bind 'ctrl + alt - 6 : cberry send 6 && cberry space 6'
+# Cmd+Shift+L / Cmd+Shift+H send the focused window to the next / previous desktop
+# (round the desktops of the display); you stay where you are.
+cberry bind 'cmd + shift - l : cberry send next'
+cberry bind 'cmd + shift - h : cberry send prev'
 
 # Выбор обоев (opt+w): отдельное полноэкранное окно, см. wallpicker/.
 cberry rule float "wallpicker"

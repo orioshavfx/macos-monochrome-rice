@@ -33,6 +33,7 @@ macOS only. sysviz needs macOS 14.2 or newer.
 | Opt + 1…6 | go to desktop 1…6 |
 | Shift + Opt + 1…6 | send the focused window to desktop 1…6 |
 | Ctrl + Opt + 1…6 | send the focused window there and go with it |
+| Cmd + Shift + L / H | send the focused window to the next / previous desktop |
 | Shift + drag a window by its title bar onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
 | Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers/monochrome`. Left/Right to move, Return sets the picture on every display and Space, Escape closes. On the desktop only |
 
@@ -66,7 +67,7 @@ The script is safe to run again. It may ask for your password (Homebrew installe
 | `configs/bin/on-desktop` (runs a command only while the desktop has focus) | `~/bin/on-desktop` |
 | LazyVim and its plugins (`nvim --headless "+Lazy! sync"`; skipped with a warning when offline, then nvim fetches them on first start) | `~/.local/share/nvim/lazy` |
 | [wallpicker](https://github.com/orioshavfx/Wallpicker) (Swift app for opt+w, fetched at a pinned commit and built like cberry; skipped with a warning if it does not build) | `~/bin/wallpicker` |
-| Sublime Text: `Theme - Gravity` (via Package Control), UI theme Gravity, colour scheme Monokai Gravity; VSCodium: `cweijan.onedark-modern`, theme One Dark Modern. Only the theme keys of their settings are changed, after a backup; skipped if the editor is not installed | the editors' settings |
+| Sublime Text: `Theme - Gravity` (via Package Control), UI theme Gravity, colour scheme Monokai Gravity; VSCodium: theme Dark Modern (built in, no extension). Only the theme keys of their settings are changed, after a backup; skipped if the editor is not installed | the editors' settings |
 | cberry login service (`cberry install`, `cberry start`) | `~/Library/LaunchAgents` |
 | `eval "$(brew shellenv)"`, only if missing, so kitty finds fish | `~/.zprofile` |
 

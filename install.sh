@@ -48,8 +48,9 @@ WALLPAPER_DIR="$HOME/Pictures/Wallpapers/$THEME_NAME"
 SUBLIME_PACKAGES=("Theme - Gravity")
 SUBLIME_THEME="Gravity.sublime-theme"
 SUBLIME_SCHEME="Monokai Gravity.sublime-color-scheme"
-VSCODIUM_EXTENSIONS=(cweijan.onedark-modern)
-VSCODIUM_THEME="One Dark Modern"
+# Dark Modern is built into VSCodium, so no extension is needed.
+VSCODIUM_EXTENSIONS=()
+VSCODIUM_THEME="Dark Modern"
 VSCODIUM_ICONS=""
 
 CRANBERRY_URL="https://github.com/emreekici3/cranberry.git"
@@ -595,7 +596,8 @@ if [ -z "$CODIUM" ] && [ -x "/Applications/VSCodium.app/Contents/Resources/app/b
     CODIUM="/Applications/VSCodium.app/Contents/Resources/app/bin/codium"
 fi
 if [ -n "$CODIUM" ]; then
-    for ext in "${VSCODIUM_EXTENSIONS[@]}"; do
+    # ${a[@]+...}: an empty array is fine under set -u in macOS's bash 3.2 too.
+    for ext in ${VSCODIUM_EXTENSIONS[@]+"${VSCODIUM_EXTENSIONS[@]}"}; do
         run_long "VSCodium extension $ext" "$CODIUM" --install-extension "$ext" \
             || warn "VSCodium could not install $ext; install it from the Extensions view."
     done

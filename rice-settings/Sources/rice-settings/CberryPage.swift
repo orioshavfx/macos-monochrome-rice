@@ -224,6 +224,10 @@ final class CberryPage: NSView {
         }
         let fixed: [String: String] = [
             "cberry space recent": "Go to last desktop",
+            "cberry send next": "Send window to next desktop",
+            "cberry send prev": "Send window to previous desktop",
+            "cberry space next": "Go to next desktop",
+            "cberry space prev": "Go to previous desktop",
             "cberry rotate": "Rotate layout",
             "cberry toggle-split": "Toggle split direction",
             "cberry balance": "Balance window sizes",
