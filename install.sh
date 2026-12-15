@@ -519,6 +519,7 @@ while IFS= read -r -d '' file; do
         cranberry)     target="$HOME/.config/cranberry/$rest" ;;
         fastfetch)     target="$HOME/.config/fastfetch/$rest" ;;
         sysviz)        target="$HOME/.config/sysviz/$rest" ;;
+        nvim)          target="$HOME/.config/nvim/$rest" ;;
         rice-settings) target="$HOME/.config/rice-settings/$rest" ;;
         bin)           target="$HOME/bin/$rest" ;;
         *) die "configs/$rel: no target known for configs/$top" ;;
@@ -532,6 +533,21 @@ while IFS= read -r -d '' file; do
 done < <(find "$REPO_DIR/rice-settings" -type f ! -name '.DS_Store' ! -path '*/.build/*' ! -path '*/.swiftpm/*' -print0)
 # `setup --build` reads this file, so a rebuild keeps the commit this install was made from.
 run "recording the build commit" sh -c 'printf "%s\n" "$1" >"$2"' sh "$build_commit" "$HOME/bin/rice-settings/BUILD_COMMIT"
+# Rice Settings > Overview > Updates checks this checkout for new commits and runs install.sh --update in it.
+run "recording the checkout" sh -c 'mkdir -p "$(dirname "$2")" && printf "%s\n" "$1" >"$2"' sh "$REPO_DIR" "$STATE_DIR/repo"
+
+# ---------------------------------------------------------------------------
+step "Neovim plugins (LazyVim)"
+# Not fatal: without network the plugins are fetched on the first nvim start instead.
+if command -v nvim >/dev/null 2>&1; then
+    if run_long "LazyVim plugin sync" nvim --headless "+Lazy! sync" +qa; then
+        info "LazyVim plugins installed in ~/.local/share/nvim/lazy"
+    else
+        warn "LazyVim plugins did not install now; nvim fetches them on its first start."
+    fi
+else
+    warn "nvim not found; skipped the LazyVim plugins."
+fi
 
 # ---------------------------------------------------------------------------
 step "cberry service"

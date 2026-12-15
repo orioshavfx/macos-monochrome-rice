@@ -13,7 +13,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The sidebar: groups of rows, each group on one card. The rows, in order, are the pages:
     /// pages[i] belongs to the i-th row. Title, description and SF Symbol per row.
     private let groups: [[(title: String, detail: String, symbol: String)]] = [
-        [("Overview", "Build and installed parts", "house")],
+        [
+            ("Overview", "Build, updates, installed parts", "house"),
+            ("Keybinds", "Cheatsheet of all shortcuts", "keyboard"),
+        ],
         [
             ("Terminal", "kitty, fish, fonts", "terminal"),
             ("WM (Cranberry)", "Tiling, gaps and binds", "square.grid.2x2"),
@@ -25,6 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ],
         [("App", "Accent colour and window", "slider.horizontal.3")],
     ]
+    /// Names for `--page NAME`, in the order of the pages.
+    private static let pageNames = ["overview", "keybinds", "terminal", "wm", "wallpaper", "sysviz", "fastfetch", "app"]
     private let content = NSView()
     private var pages: [NSView] = []
     private var items: [SidebarItem] = []
@@ -34,6 +39,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         pages = [
             OverviewPage(),
+            KeybindsPage(),
             TerminalPage(),
             CberryPage(),
             WallpaperPage(),
@@ -67,7 +73,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         window.setFrame(frame, display: false)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
-        showSection(0)
+        showSection(Self.pageIndex(Launch.requestedPage) ?? 0)
+        // A second copy started with --page (the cmd+opt+/ bind) asks this one to show a page.
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(showPageRequested(_:)), name: Launch.showPageNotification, object: nil)
+    }
+
+    private static func pageIndex(_ name: String?) -> Int? {
+        guard let name = name?.lowercased() else { return nil }
+        return pageNames.firstIndex(of: name)
+    }
+
+    @objc private func showPageRequested(_ note: Notification) {
+        guard let index = Self.pageIndex(note.object as? String) else { return }
+        showSection(index)
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
     }
 
     private func makeRoot() -> NSView {
@@ -194,6 +215,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+Launch.handleCommandLine()
 let app = NSApplication.shared
 let delegate = AppDelegate()
 app.delegate = delegate

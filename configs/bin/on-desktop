@@ -1,0 +1,7 @@
+#!/bin/sh
+# on-desktop COMMAND...: runs COMMAND only while the desktop has focus (Finder in
+# front with none of its windows focused), so a cberry bind does nothing inside apps.
+# Used by the opt+w and cmd+opt+/ binds in ~/.config/cranberry/cberryrc.
+# The check is done by Rice Settings (it reads the focused window through Accessibility,
+# which it gets from cberry, the process that starts this script).
+exec "$HOME/Applications/rice-settings.app/Contents/MacOS/rice-settings" --if-desktop "$@"

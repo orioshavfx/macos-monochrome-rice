@@ -8,6 +8,7 @@ for brew_bin in /opt/homebrew/bin /usr/local/bin
 end
 fish_add_path -g $HOME/bin
 zoxide init fish --cmd cd | source
+set -gx EDITOR nvim
 if status is-interactive
 clear
 fastfetch

@@ -130,7 +130,11 @@ cberry bind 'ctrl + alt - 6 : cberry send 6 && cberry space 6'
 # Выбор обоев (opt+w): отдельное полноэкранное окно, см. wallpicker/.
 cberry rule float "wallpicker"
 cberry rule grid 20:20:4:3:12:14 "rice-settings"
-cberry bind 'alt - w : ~/bin/wallpicker'
+# These two only work while the desktop has focus (see ~/bin/on-desktop); inside an
+# app the key press goes on to the app (->).
+cberry bind 'alt - w -> : ~/bin/on-desktop ~/bin/wallpicker'
+# Keybind cheatsheet (cmd+opt+/): the Keybinds page of Rice Settings. 0x2c is the / key.
+cberry bind 'cmd + alt - 0x2c -> : ~/bin/on-desktop open -n ~/Applications/rice-settings.app --args --page keybinds'
 cberry bind 'alt - u : open ~/Applications/rice-settings.app'
 
 

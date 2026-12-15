@@ -37,6 +37,12 @@ final class CberryPage: NSView {
     private var otherBinds: [String] = []
     private var bindFields: [NSTextField] = []
     private var bindButtons: [NSButton] = []
+    /// The "Add a bind" row. Its Record button records into newComboField (index newBindIndex).
+    private let newComboField = NSTextField(string: "")
+    private let newCommandField = NSTextField(string: "")
+    private let newRecordButton = NSButton(title: "Record", target: nil, action: nil)
+    private let addBindButton = NSButton(title: "Add", target: nil, action: nil)
+    private static let newBindIndex = -1
     /// The local key-down monitor while a combo is being recorded, and the bind it is for.
     private var keyMonitor: Any?
     private var recordingIndex: Int?
@@ -126,9 +132,14 @@ final class CberryPage: NSView {
                     subtitle: "~/.config/cranberry/cberryrc (cberry bind lines)",
                     sections: [
                         PageKit.section("Key bindings",
-                                        "Only the key combo can be changed: type it and press Return, or click Record and "
-                                            + "press the keys (Escape cancels). Example: shift + alt - h.",
+                                        "Type a combo and press Return, or click Record and press the keys (Escape "
+                                            + "cancels). Example: shift + alt - h. Edit changes the command, Delete removes "
+                                            + "the bind. Every change runs cberry reload.",
                                         [bindCard]),
+                        PageKit.section("Add a bind",
+                                        "A combo and a command: a cberry command (cberry focus left) or any shell command "
+                                            + "(open -a Safari). Written after the last bind line.",
+                                        [makeAddBindCard()]),
                     ]),
         ]
         PageKit.embed(TabbedPageView(title: "WM (Cranberry)", tabs: tabs, status: status, kicker: "Cranberry · cberry"),
@@ -145,7 +156,7 @@ final class CberryPage: NSView {
             views.append(PageKit.settingRow("—", "", []))
         }
         for (index, bind) in bindEntries.enumerated() {
-            let field = NSTextField(string: bind.combo)
+            let field = NSTextField(string: bind.keys)
             field.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
             field.tag = index
             field.target = self
@@ -154,12 +165,18 @@ final class CberryPage: NSView {
             field.widthAnchor.constraint(equalToConstant: 150).isActive = true
             let button = NSButton(title: "Record", target: self, action: #selector(recordBind(_:)))
             button.tag = index
-            button.widthAnchor.constraint(equalToConstant: 100).isActive = true
+            button.widthAnchor.constraint(equalToConstant: 90).isActive = true
+            let editButton = NSButton(title: "Edit", target: self, action: #selector(editBindCommand(_:)))
+            editButton.tag = index
+            editButton.toolTip = "Change the command"
+            let deleteButton = NSButton(title: "Delete", target: self, action: #selector(deleteBind(_:)))
+            deleteButton.tag = index
             bindFields.append(field)
             bindButtons.append(button)
-            let detail = NSTextField(wrappingLabelWithString: bind.command)
-            let row = PageKit.settingRow(Self.describe(bind.command), "", [field, button], detailLabel: detail,
-                                         symbol: "keyboard")
+            let detail = NSTextField(wrappingLabelWithString: bind.command
+                + (bind.passthrough ? "   (the key also reaches the app)" : ""))
+            let row = PageKit.settingRow(Self.describe(bind.command), "", [field, button, editButton, deleteButton],
+                                         detailLabel: detail, symbol: "keyboard")
             detail.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
             views.append(row)
         }
@@ -178,6 +195,10 @@ final class CberryPage: NSView {
     /// A plain description of a bind command; the command itself when it is not in the table.
     static func describe(_ command: String) -> String {
         let words = command.split(whereSeparator: { $0 == " " || $0 == "\t" }).map(String.init)
+        // ~/bin/on-desktop COMMAND: the command, run only while the desktop has focus.
+        if let first = words.first, first.hasSuffix("/on-desktop") || first == "on-desktop", words.count > 1 {
+            return describe(words.dropFirst().joined(separator: " "))
+        }
         let directions: Set<String> = ["left", "right", "up", "down"]
         if words.count == 3, words[0] == "cberry", directions.contains(words[2]) {
             let dir = words[2]
@@ -210,6 +231,8 @@ final class CberryPage: NSView {
             "cberry reload": "Reload cranberry",
             "cberry scratchpad toggle files": "Toggle Finder scratchpad",
             "~/bin/wallpicker": "Open wallpicker",
+            "open ~/Applications/rice-settings.app": "Open Rice Settings",
+            "open -n ~/Applications/rice-settings.app --args --page keybinds": "Keybind cheatsheet",
             "open -a Finder": "Open Finder",
             "open -na kitty": "Open new kitty window",
         ]
@@ -414,24 +437,25 @@ final class CberryPage: NSView {
         guard bindEntries.indices.contains(index), bindFields.indices.contains(index) else { return }
         let bind = bindEntries[index]
         let field = bindFields[index]
-        if text.trimmingCharacters(in: .whitespaces) == bind.combo {
-            field.stringValue = bind.combo
+        if text.trimmingCharacters(in: .whitespaces) == bind.keys {
+            field.stringValue = bind.keys
             return
         }
         do {
             let combo = try CberryRc.checkCombo(text, forLine: bind.line, in: bindEntries)
-            if combo == bind.combo {
-                field.stringValue = bind.combo
+            if combo == bind.keys {
+                field.stringValue = bind.keys
                 return
             }
             if try CberryRc.setBindCombo(line: bind.line, from: bind.combo, to: combo) {
-                bindEntries[index] = CberryBind(line: bind.line, combo: combo, command: bind.command)
+                let written = combo + (bind.passthrough ? " ->" : "")
+                bindEntries[index] = CberryBind(line: bind.line, combo: written, command: bind.command)
                 field.stringValue = combo
                 status.stringValue = "Saved: \(combo). Running cberry reload…"
-                reload(after: "cberry bind '\(combo) : \(bind.command)'", bindChange: true)
+                reload(after: "cberry bind '\(written) : \(bind.command)'", bindChange: true)
             }
         } catch {
-            field.stringValue = bind.combo
+            field.stringValue = bind.keys
             status.stringValue = "Not saved: \(error.localizedDescription)"
         }
     }
@@ -445,12 +469,14 @@ final class CberryPage: NSView {
             return
         }
         stopRecording()
-        guard bindEntries.indices.contains(index) else { return }
+        guard bindEntries.indices.contains(index) || index == Self.newBindIndex else { return }
         // End editing in any field first, so the key press is not typed into it.
         window?.makeFirstResponder(nil)
         recordingIndex = index
         sender.title = "Press keys…"
-        status.stringValue = "Press the new combo for \"\(Self.describe(bindEntries[index].command))\". Escape cancels."
+        status.stringValue = index == Self.newBindIndex
+            ? "Press the combo for the new bind. Escape cancels."
+            : "Press the new combo for \"\(Self.describe(bindEntries[index].command))\". Escape cancels."
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self = self, let i = self.recordingIndex else { return event }
             self.finishRecording(i, event)
@@ -466,6 +492,12 @@ final class CberryPage: NSView {
         }
         do {
             let combo = try Self.combo(from: event)
+            if index == Self.newBindIndex {
+                newComboField.stringValue = combo
+                status.stringValue = "Combo \(combo). Now type the command and press Add."
+                window?.makeFirstResponder(newCommandField)
+                return
+            }
             if bindFields.indices.contains(index) { bindFields[index].stringValue = combo }
             saveBind(index, combo)
         } catch {
@@ -482,6 +514,7 @@ final class CberryPage: NSView {
         if let i = recordingIndex, bindButtons.indices.contains(i) {
             bindButtons[i].title = "Record"
         }
+        if recordingIndex == Self.newBindIndex { newRecordButton.title = "Record" }
         recordingIndex = nil
     }
 
@@ -491,29 +524,43 @@ final class CberryPage: NSView {
         if newWindow == nil { stopRecording() }
     }
 
+    /// Key codes cranberry knows by name.
+    private static let namedKeys: [UInt16: String] = [
+        36: "return", 48: "tab", 49: "space", 51: "backspace", 117: "delete",
+        115: "home", 119: "end", 116: "pageup", 121: "pagedown",
+        123: "left", 124: "right", 125: "down", 126: "up",
+        122: "f1", 120: "f2", 99: "f3", 118: "f4", 96: "f5", 97: "f6", 98: "f7", 100: "f8",
+        101: "f9", 109: "f10", 103: "f11", 111: "f12", 105: "f13", 107: "f14", 113: "f15",
+        106: "f16", 64: "f17", 79: "f18", 80: "f19", 90: "f20",
+    ]
+    /// Keys macOS reports with the fn flag set whether or not fn is held.
+    private static let fnKeys: Set<UInt16> = [
+        115, 119, 116, 121, 117, 123, 124, 125, 126,
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90,
+    ]
+
     /// The cranberry spelling of a key press: modifiers (alt + shift + ctrl = meh, all four = hyper), " - ", the key.
     private static func combo(from event: NSEvent) throws -> String {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-        let arrows: [UInt16: String] = [123: "left", 124: "right", 125: "down", 126: "up"]
         let key: String
-        if event.keyCode == 36 {
-            key = "return"
-        } else if let arrow = arrows[event.keyCode] {
-            key = arrow
+        if let name = namedKeys[event.keyCode] {
+            key = name
         } else {
             let typed = event.characters(byApplyingModifiers: [])?.lowercased() ?? ""
-            guard typed.range(of: "^[a-z0-9]$", options: .regularExpression) != nil else {
-                throw ConfigFileError.rejected("This key is not allowed. Use a-z, 0-9, return or an arrow key "
-                    + "(letters need a Latin keyboard layout).")
+            if typed.range(of: "^[a-z0-9]$", options: .regularExpression) != nil {
+                key = typed
+            } else {
+                // Any other key (punctuation, a non-Latin letter) by its key code, which does not
+                // depend on the keyboard layout: / is 0x2c.
+                key = String(format: "0x%02x", event.keyCode)
             }
-            key = typed
         }
         let cmd = flags.contains(.command)
         let alt = flags.contains(.option)
         let ctrl = flags.contains(.control)
         let shift = flags.contains(.shift)
-        // macOS sets the fn flag on every arrow key press; cranberry ignores it for those keys.
-        let fn = flags.contains(.function) && arrows[event.keyCode] == nil
+        // macOS sets the fn flag on every arrow, function and navigation key press; cranberry ignores it there.
+        let fn = flags.contains(.function) && !fnKeys.contains(event.keyCode)
         var mods: [String] = []
         if cmd && alt && shift && ctrl {
             mods = ["hyper"]
@@ -530,6 +577,115 @@ final class CberryPage: NSView {
             throw ConfigFileError.rejected("Hold at least one modifier (alt, cmd, ctrl, shift or fn) with the key.")
         }
         return mods.joined(separator: " + ") + " - " + key
+    }
+
+    // MARK: - Adding, editing and deleting binds
+
+    /// The "Add a bind" card: combo field, Record, command field and Add.
+    private func makeAddBindCard() -> NSView {
+        newComboField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        newComboField.placeholderString = "alt - g"
+        newComboField.widthAnchor.constraint(equalToConstant: 150).isActive = true
+        newRecordButton.target = self
+        newRecordButton.action = #selector(recordBind(_:))
+        newRecordButton.tag = Self.newBindIndex
+        newRecordButton.widthAnchor.constraint(equalToConstant: 90).isActive = true
+        newCommandField.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        newCommandField.placeholderString = "command, e.g. open -a Safari"
+        newCommandField.target = self
+        newCommandField.action = #selector(addBind(_:))
+        // Return adds; leaving the field does not.
+        newCommandField.cell?.sendsActionOnEndEditing = false
+        newCommandField.widthAnchor.constraint(greaterThanOrEqualToConstant: 200).isActive = true
+        newCommandField.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        addBindButton.target = self
+        addBindButton.action = #selector(addBind(_:))
+        addBindButton.bezelStyle = .rounded
+        let fields = NSStackView()
+        fields.orientation = .horizontal
+        fields.alignment = .centerY
+        fields.spacing = 10
+        fields.distribution = .fill
+        fields.setViews([newComboField, newRecordButton, newCommandField], in: .leading)
+        return CardView(rows: [PageKit.row(left: fields, controls: [addBindButton])])
+    }
+
+    /// Reads the binds from cberryrc again and rebuilds their rows.
+    private func refreshBinds() {
+        stopRecording()
+        do {
+            let lines = try CberryRc.file.readLines()
+            bindEntries = CberryRc.bindEntries(in: lines)
+            otherBinds = CberryRc.otherBinds(in: lines)
+            readError = nil
+        } catch {
+            bindEntries = []
+            otherBinds = []
+            readError = error.localizedDescription
+        }
+        buildBindRows()
+    }
+
+    @objc private func addBind(_ sender: Any?) {
+        stopRecording()
+        do {
+            let combo = try CberryRc.addBind(combo: newComboField.stringValue, command: newCommandField.stringValue)
+            let command = newCommandField.stringValue.trimmingCharacters(in: .whitespaces)
+            newComboField.stringValue = ""
+            newCommandField.stringValue = ""
+            refreshBinds()
+            status.stringValue = "Added \(combo). Running cberry reload…"
+            reload(after: "cberry bind '\(combo) : \(command)'", bindChange: true)
+        } catch {
+            status.stringValue = "Not added: \(error.localizedDescription)"
+        }
+    }
+
+    /// Edit: asks for the new command in a sheet and writes it into that bind's line.
+    @objc private func editBindCommand(_ sender: NSButton) {
+        let index = sender.tag
+        guard bindEntries.indices.contains(index), let window = window else { return }
+        stopRecording()
+        let bind = bindEntries[index]
+        let alert = NSAlert()
+        alert.messageText = "Command for \(bind.keys)"
+        alert.informativeText = "A cberry command (cberry focus left) or a shell command. No single quotes."
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(string: bind.command)
+        field.font = .monospacedSystemFont(ofSize: 12, weight: .regular)
+        field.frame = NSRect(x: 0, y: 0, width: 360, height: 24)
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self = self, response == .alertFirstButtonReturn else { return }
+            do {
+                if try CberryRc.setBindCommand(line: bind.line, combo: bind.combo, from: bind.command,
+                                               to: field.stringValue) {
+                    self.refreshBinds()
+                    self.status.stringValue = "Saved. Running cberry reload…"
+                    self.reload(after: "cberry bind '\(bind.combo) : \(field.stringValue)'", bindChange: true)
+                }
+            } catch {
+                self.refreshBinds()
+                self.status.stringValue = "Not saved: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    @objc private func deleteBind(_ sender: NSButton) {
+        let index = sender.tag
+        guard bindEntries.indices.contains(index) else { return }
+        let bind = bindEntries[index]
+        do {
+            try CberryRc.deleteBind(line: bind.line, combo: bind.combo, command: bind.command)
+            refreshBinds()
+            status.stringValue = "Deleted \(bind.keys) (\(bind.command)). Running cberry reload…"
+            reload(after: "deleted \(bind.keys)", bindChange: true)
+        } catch {
+            refreshBinds()
+            status.stringValue = "Not deleted: \(error.localizedDescription)"
+        }
     }
 
     // MARK: - cberry reload

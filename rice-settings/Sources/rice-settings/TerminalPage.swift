@@ -166,7 +166,8 @@ final class TerminalPage: NSView {
                     subtitle: "~/.config/fish/config.fish",
                     sections: [
                         PageKit.section("Aliases",
-                                        "Only the alias name can be changed. Press Return to save. Applies in new fish shells.",
+                                        "Change a name and press Return to save, or Delete to remove the alias. "
+                                            + "Applies in new fish shells.",
                                         [aliasCard]),
                         PageKit.section("Add alias",
                                         "Written as alias NAME='COMMAND' after the last alias line. Name: letters, digits, _ and -. "
@@ -249,7 +250,12 @@ final class TerminalPage: NSView {
         left.spacing = 10
         left.distribution = .fill
         left.setViews([field, runs], in: .leading)
-        return PageKit.row(left: left, controls: [])
+
+        let delete = NSButton(title: "Delete", target: self, action: #selector(deleteAlias(_:)))
+        delete.bezelStyle = .rounded
+        delete.tag = index
+        delete.toolTip = "Remove alias \(alias.name) from config.fish"
+        return PageKit.row(left: left, controls: [delete])
     }
 
     // MARK: - Reading
@@ -473,6 +479,22 @@ final class TerminalPage: NSView {
         } catch {
             sender.stringValue = alias.name
             status.stringValue = "Not saved: \(error.localizedDescription)"
+        }
+    }
+
+    /// Delete button of an alias row: removes that one line from config.fish and reads the list again.
+    @objc private func deleteAlias(_ sender: NSButton) {
+        let index = sender.tag
+        guard aliases.indices.contains(index) else { return }
+        let alias = aliases[index]
+        do {
+            try FishConf.deleteAlias(line: alias.line, name: alias.name, command: alias.command)
+            let problem = loadFish()
+            status.stringValue = "Deleted alias \(alias.name). Applies in new fish shells."
+                + (problem.map { "\n" + $0 } ?? "")
+        } catch {
+            loadFish()
+            status.stringValue = "Not deleted: \(error.localizedDescription) The alias list was read again."
         }
     }
 

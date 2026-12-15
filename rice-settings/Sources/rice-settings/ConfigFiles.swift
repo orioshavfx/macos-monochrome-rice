@@ -343,6 +343,22 @@ extension FishConf {
     }
 }
 
+// MARK: - fish: deleting an alias
+
+extension FishConf {
+    /// Removes line `line`, which must still be the alias `name` running `command`; every other line
+    /// stays as it was. The file is re-read first; when that line changed, nothing is written.
+    static func deleteAlias(line index: Int, name: String, command: String) throws {
+        var lines = try file.readLines()
+        guard lines.indices.contains(index), let g = groups(aliasPattern, lines[index]), g[2] == name,
+              (g[4] ?? g[5]) == command else {
+            throw ConfigFileError.rejected("config.fish was changed outside the app. Nothing was deleted.")
+        }
+        lines.remove(at: index)
+        try file.writeLines(lines)
+    }
+}
+
 // MARK: - fish: adding an alias
 
 extension FishConf {
@@ -477,11 +493,22 @@ enum CberryRc {
     }
 }
 
-/// One active `cberry bind 'COMBO : COMMAND'` line of cberryrc.
+/// One active `cberry bind 'COMBO : COMMAND'` line of cberryrc. `combo` is the text as written,
+/// with a trailing `->` when the key press also reaches the app.
 struct CberryBind {
     let line: Int
     let combo: String
     let command: String
+
+    /// The combo ends with `->`: the key press goes on to the app too.
+    var passthrough: Bool { combo.trimmingCharacters(in: .whitespaces).hasSuffix("->") }
+
+    /// The combo without the `->`, as the combo field shows it.
+    var keys: String {
+        var t = combo.trimmingCharacters(in: .whitespaces)
+        if t.hasSuffix("->") { t.removeLast(2) }
+        return t.trimmingCharacters(in: .whitespaces)
+    }
 }
 
 extension CberryRc {
@@ -491,7 +518,12 @@ extension CberryRc {
     private static let bindEntryPattern = regex(#"^(\s*cberry\s+bind\s+')([^':]*?)(\s*:\s*)([^']*)('.*)$"#)
     /// The combos this app writes: modifiers joined by ` + `, then ` - ` and the key.
     private static let comboPattern = regex(
-        #"^(alt|cmd|ctrl|shift|fn|meh|hyper)( \+ (alt|cmd|ctrl|shift|fn|meh|hyper))* - ([a-z0-9]|return|left|right|up|down)$"#)
+        #"^(alt|cmd|ctrl|shift|fn|meh|hyper)( \+ (alt|cmd|ctrl|shift|fn|meh|hyper))* - "#
+            + #"([a-z0-9]|return|tab|space|backspace|delete|home|end|pageup|pagedown|left|right|up|down"#
+            + #"|f[1-9]|f1[0-9]|f20|0x[0-9a-f]{1,2})$"#)
+    /// Key names cranberry knows, for the error message.
+    static let keyHelp = "a-z, 0-9, return, tab, space, backspace, delete, home, end, pageup, pagedown, "
+        + "arrows, f1-f20, or a key code such as 0x2c"
 
     /// The active single-quoted bind lines, in file order.
     static func bindEntries(in lines: [String]) -> [CberryBind] {
@@ -512,7 +544,8 @@ extension CberryRc {
     /// What a combo means, for finding duplicates: the set of modifiers (meh and hyper expanded,
     /// other spellings cranberry accepts mapped to one name) and the key.
     static func comboIdentity(_ combo: String) -> String {
-        let t = combo.lowercased().trimmingCharacters(in: .whitespaces)
+        var t = combo.lowercased().trimmingCharacters(in: .whitespaces)
+        if t.hasSuffix("->") { t = String(t.dropLast(2)).trimmingCharacters(in: .whitespaces) }
         var modsText = ""
         var keyText = t
         if let r = t.range(of: "-", options: .backwards) {
@@ -550,7 +583,7 @@ extension CberryRc {
         guard groups(comboPattern, t) != nil else {
             throw ConfigFileError.rejected("\"\(text)\" is not a cranberry key combo. Write modifiers, \" - \" and a key, "
                 + "like shift + alt - h. Modifiers: alt, cmd, ctrl, shift, fn, meh, hyper. "
-                + "Keys: a-z, 0-9, return, left, right, up, down.")
+                + "Keys: \(keyHelp).")
         }
         let modsText = t.components(separatedBy: " - ").first ?? ""
         var expanded: [String] = []
@@ -581,11 +614,81 @@ extension CberryRc {
         guard lines.indices.contains(index), let g = groups(bindEntryPattern, lines[index]), g[2] == oldCombo else {
             throw ConfigFileError.rejected("cberryrc was changed outside the app. Restart the app to read it again.")
         }
+        let old = CberryBind(line: index, combo: oldCombo, command: g[4] ?? "")
         let combo = try checkCombo(newText, forLine: index, in: bindEntries(in: lines))
+            + (old.passthrough ? " ->" : "")
         if combo == oldCombo { return false }
         lines[index] = (g[1] ?? "") + combo + (g[3] ?? " : ") + (g[4] ?? "") + (g[5] ?? "'")
         try file.writeLines(lines)
         return true
+    }
+
+    /// The trimmed command when it can go inside `cberry bind '...'`; otherwise throws `rejected`.
+    /// Not allowed: an empty command, a single quote (it would end the quoted bind) and line breaks.
+    static func checkBindCommand(_ text: String) throws -> String {
+        let command = text.trimmingCharacters(in: .whitespaces)
+        guard !command.isEmpty else { throw ConfigFileError.rejected("The command is empty.") }
+        guard !command.contains("'") else {
+            throw ConfigFileError.rejected("The command must not contain a single quote ('): the bind is quoted with it.")
+        }
+        guard command.rangeOfCharacter(from: .newlines) == nil else {
+            throw ConfigFileError.rejected("The command must not contain line breaks.")
+        }
+        return command
+    }
+
+    /// The line `index` re-read from the file, still the bind `combo` running `command`; throws otherwise.
+    private static func bindGroups(_ lines: [String], _ index: Int, combo: String, command: String) throws -> [String?] {
+        guard lines.indices.contains(index), let g = groups(bindEntryPattern, lines[index]), g[2] == combo,
+              (g[4] ?? "").trimmingCharacters(in: .whitespaces) == command else {
+            throw ConfigFileError.rejected("cberryrc was changed outside the app. Nothing was written; "
+                + "open the page again to read it.")
+        }
+        return g
+    }
+
+    /// Replaces only the command of the bind on line `index`. Returns false when nothing had to change.
+    @discardableResult
+    static func setBindCommand(line index: Int, combo: String, from oldCommand: String, to newText: String) throws -> Bool {
+        var lines = try file.readLines()
+        let g = try bindGroups(lines, index, combo: combo, command: oldCommand)
+        let command = try checkBindCommand(newText)
+        if command == oldCommand { return false }
+        lines[index] = (g[1] ?? "") + combo + (g[3] ?? " : ") + command + (g[5] ?? "'")
+        try file.writeLines(lines)
+        return true
+    }
+
+    /// Removes the bind line `index`; every other line stays as it was.
+    static func deleteBind(line index: Int, combo: String, command: String) throws {
+        var lines = try file.readLines()
+        _ = try bindGroups(lines, index, combo: combo, command: command)
+        lines.remove(at: index)
+        try file.writeLines(lines)
+    }
+
+    /// Adds `cberry bind 'COMBO : COMMAND'` after the last bind line (or at the end of the file) and
+    /// returns the combo as written. The line is parsed back before anything is written.
+    @discardableResult
+    static func addBind(combo comboText: String, command commandText: String) throws -> String {
+        var lines = try file.readLines()
+        let combo = try checkCombo(comboText, forLine: -1, in: bindEntries(in: lines))
+        let command = try checkBindCommand(commandText)
+        let newLine = "cberry bind '\(combo) : \(command)'"
+        let index: Int
+        if let last = lines.indices.last(where: { groups(bindPattern, lines[$0]) != nil }) {
+            index = last + 1
+        } else {
+            // Before the empty last element a trailing newline leaves.
+            index = lines.last == "" ? lines.count - 1 : lines.count
+        }
+        lines.insert(newLine, at: index)
+        guard let back = bindEntries(in: lines).first(where: { $0.line == index }),
+              back.combo == combo, back.command == command else {
+            throw ConfigFileError.badValue("the new bind line did not read back as expected. Nothing was written.")
+        }
+        try file.writeLines(lines)
+        return combo
     }
 }
 
