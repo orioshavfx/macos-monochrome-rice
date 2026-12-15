@@ -122,6 +122,47 @@ setup --build   # rebuilds it from ~/bin/rice-settings and opens it
 
 Or build it by hand: `sh ~/bin/rice-settings/build.sh`.
 
+## Notes and troubleshooting
+
+**After installing**
+
+- Quit kitty completely (Cmd+Q) and open it again: kitty reads fonts and `symbol_map` only when it starts. Open a new fish window for new aliases.
+- When the installer rebuilt cberry (new cranberry revision or patch), macOS keeps the Accessibility grant for the old binary: remove cberry from Privacy & Security > Accessibility, add `~/bin/cberry` again, run `~/bin/cberry restart`. If binds type text instead of acting, or the scratchpad (Opt+T) misbehaves, check `~/bin/cberry doctor` and restart cberry.
+- Restart Sublime Text once: Package Control installs the theme package on its next start.
+- `./install.sh --update` runs `git pull --ff-only`; it stops when the checkout has local changes that clash. Commit or stash them first (Rice Settings > Overview > Updates says when there are local changes).
+
+**Files the installer replaces**
+
+Every config it installs is copied over the old one, which is kept next to it as `<file>.bak-<timestamp>`. Nothing is deleted. In practice:
+
+- `~/.config/fish/config.fish` is replaced, so aliases added with Rice Settings go too. Copy them back from the backup, or add them to `configs/fish/config.fish` in your checkout.
+- `~/.config/cranberry/cberryrc` is replaced the same way, binds you added or changed included; your previous file is the newest `cberryrc.bak-*`.
+- `~/.config/nvim`: only files with the same names are replaced. An old `init.vim` stays and clashes with `init.lua` (nvim warns about two configs); remove or rename it.
+
+**Wallpapers**
+
+- Earlier versions used `~/Pictures/Wallpapers` itself. Pictures there are not moved; to see them in wallpicker again, move them into the theme's folder:
+  ```sh
+  cd ~/Pictures/Wallpapers && find . -maxdepth 1 -type f -exec mv {} monochrome/ \;
+  ```
+- To ship pictures with the rice, put them into `wallpapers/` in the repo.
+
+**kitty**
+
+- kitty uses `dark-theme.auto.conf` (or the light / no-preference one) instead of `current-theme.conf` while macOS is in that mode, when the file exists. The rice installs all three, each only `include current-theme.conf`; an older one of these files (e.g. from kitty's theme picker) otherwise keeps an old theme and hides colour changes.
+- Check which font kitty really uses: `kitty --debug-font-fallback --hold -e true` (the "Normal face" line), and the installed names: `kitty +list-fonts --psnames | rg -i hasklug`.
+- Icons (Nerd Font glyphs) come from Symbols Nerd Font Mono through `symbol_map`, so they show even where Hasklug lacks one (e.g. the newer Material Design icons LazyVim uses).
+- nvim draws no background of its own; with one, kitty's padding around the text grid shows as a frame of another colour.
+
+**Switching between rices**
+
+The rices of this family (this one and its Catppuccin twin) install the same tools to the same places, so one is installed at a time: run `./install.sh` in the other checkout to switch. Each brings its own kitty, nvim, btop, fastfetch, sysviz, wallpicker and editor themes, and its own wallpaper folder.
+
+**Shell**
+
+- In fish `grep` is `rg`; use `command grep` for grep's own options.
+- fish stops a command when a wildcard matches nothing (unlike bash); quote it or copy whole folders.
+
 ## Uninstall
 
 ```sh
