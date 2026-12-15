@@ -80,8 +80,9 @@ final class OverviewPage: NSView {
                                         "Written when the app is built: install.sh or setup --build.",
                                         [buildCard]),
                         PageKit.section("Updates",
-                                        "Checked when the app opens. Update runs install.sh --update in kitty: it pulls "
-                                            + "the new commits, rebuilds what changed and opens this app again.",
+                                        "Checked when the app opens: new commits on GitHub, and commits the installed build "
+                                            + "does not have yet. Update runs install.sh --update in kitty: it pulls what is "
+                                            + "new, rebuilds what changed and opens this app again.",
                                         [updatesCard]),
                         PageKit.section("Installed",
                                         "Files in ~/bin. A missing part was not built; the installer prints a warning for it.",
@@ -142,11 +143,23 @@ final class OverviewPage: NSView {
         checkButton.isEnabled = false
         updateButton.isEnabled = false
         updateLabel.stringValue = "Checking GitHub…"
+        // The commit this app was built from (install.sh writes it into Info.plist). The checkout can be
+        // newer than the installed build, e.g. after a git pull without ./install.sh.
+        let built = Bundle.main.infoDictionary?["RiceBuildCommit"] as? String ?? ""
         DispatchQueue.global(qos: .userInitiated).async {
             let fetch = OverviewPage.git(repo, ["fetch", "--quiet"])
             let count = OverviewPage.git(repo, ["rev-list", "--count", "HEAD..@{u}"])
             let log = OverviewPage.git(repo, ["log", "--oneline", "--no-decorate", "-n", "5", "HEAD..@{u}"])
             let dirty = OverviewPage.git(repo, ["status", "--porcelain", "--untracked-files=no"])
+            // Commits on GitHub that the installed build does not have; -1 when the build commit is unknown.
+            var behind = -1
+            var behindLog = ""
+            if !built.isEmpty, built != "unknown",
+               OverviewPage.git(repo, ["cat-file", "-e", built + "^{commit}"]).code == 0 {
+                behind = Int(OverviewPage.git(repo, ["rev-list", "--count", built + "..@{u}"]).out) ?? -1
+                behindLog = OverviewPage.git(repo, ["log", "--oneline", "--no-decorate", "-n", "5",
+                                                    built + "..@{u}"]).out
+            }
             DispatchQueue.main.async {
                 self.checking = false
                 self.checkButton.isEnabled = true
@@ -159,7 +172,16 @@ final class OverviewPage: NSView {
                     return
                 }
                 if n == 0 {
-                    self.updateLabel.stringValue = "Up to date."
+                    if behind > 0 {
+                        // Nothing to pull, but the checkout holds commits that were never installed.
+                        self.updateLabel.stringValue = "The installed build (\(built)) is \(behind) commit"
+                            + "\(behind == 1 ? "" : "s") behind GitHub; the checkout already has them:\n\(behindLog)"
+                        self.updateButton.isEnabled = true
+                    } else {
+                        self.updateLabel.stringValue = behind == 0
+                            ? "Up to date: the installed build is the newest commit on GitHub."
+                            : "The checkout is up to date with GitHub."
+                    }
                     return
                 }
                 var text = "\(n) new commit\(n == 1 ? "" : "s") on GitHub:\n\(log.out)"
