@@ -62,7 +62,8 @@ private func groups(_ re: NSRegularExpression, _ line: String) -> [String?]? {
 /// Keys of ~/.config/kitty/kitty.conf in the form `key value`.
 enum KittyConf {
     static let file = ConfigFile(".config/kitty/kitty.conf")
-    static let keys = ["font_size", "font_family", "background_opacity", "cursor_shape"]
+    static let keys = ["font_size", "font_family", "background_opacity", "cursor_shape",
+                              "macos_titlebar_color", "hide_window_decorations"]
 
     /// Groups: 1 indent, 2 comment mark, 3 key, 4 separator, 5 value.
     private static func pattern(_ key: String) -> NSRegularExpression {

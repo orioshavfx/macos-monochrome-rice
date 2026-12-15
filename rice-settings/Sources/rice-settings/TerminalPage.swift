@@ -51,6 +51,11 @@ final class TerminalPage: NSView {
     /// Background row of the colour drawer.
     private let backgroundWell = ColorWell()
     private let backgroundHex = PageKit.valueLabel(width: 80)
+    /// The window's title bar: macos_titlebar_color (system, background, a colour) or hidden
+    /// (hide_window_decorations titlebar-only), in kitty.conf.
+    private let titleBarControl = CapsuleSegments(labels: ["System", "Background", "Colour", "Hidden"])
+    private let titleBarWell = ColorWell()
+    private static let titleBarModes = ["system", "background", "colour", "hidden"]
     private let aliasCard = CardView()
     private let newNameField = NSTextField(string: "")
     private let newCommandField = NSTextField(string: "")
@@ -100,6 +105,11 @@ final class TerminalPage: NSView {
         fontField.widthAnchor.constraint(equalToConstant: 260).isActive = true
         cursorControl.target = self
         cursorControl.action = #selector(kittyChanged(_:))
+        titleBarControl.target = self
+        titleBarControl.action = #selector(titleBarChanged(_:))
+        titleBarWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        titleBarWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
+        titleBarWell.onChange = { [weak self] in self?.titleBarColourChanged() }
         backgroundWell.widthAnchor.constraint(equalToConstant: 44).isActive = true
         backgroundWell.heightAnchor.constraint(equalToConstant: 24).isActive = true
         backgroundWell.onChange = { [weak self] in
@@ -115,6 +125,8 @@ final class TerminalPage: NSView {
                                symbol: "circle.lefthalf.filled"),
             PageKit.settingRow("Background colour", "background in current-theme.conf",
                                [backgroundWell, backgroundHex], symbol: "paintbrush"),
+            PageKit.settingRow("Title bar", "macos_titlebar_color; Hidden: hide_window_decorations titlebar-only",
+                               [titleBarControl, titleBarWell], symbol: "macwindow"),
             PageKit.settingRow("Cursor shape", "cursor_shape", [cursorControl], symbol: "character.cursor.ibeam"),
         ])
         let interfaceCard = CardView(rows: Self.interfaceColorKeys.map { colorRow($0) })
@@ -281,6 +293,8 @@ final class TerminalPage: NSView {
         } catch {
             for c in [sizeSlider, opacitySlider, fontField] as [NSControl] { c.isEnabled = false }
             cursorControl.isEnabled = false
+            titleBarControl.isEnabled = false
+            titleBarWell.isEnabled = false
             sizeValue.stringValue = "—"
             opacityValue.stringValue = "—"
             return "Could not read kitty.conf: \(error.localizedDescription)"
@@ -315,6 +329,8 @@ final class TerminalPage: NSView {
             opacityValue.stringValue = "—"
             missing.append("background_opacity")
         }
+
+        loadTitleBar(lines)
 
         if let v = KittyConf.read("cursor_shape", in: lines)?.value,
            let i = Self.cursorShapes.firstIndex(of: v) {
@@ -357,6 +373,66 @@ final class TerminalPage: NSView {
         }
         syncBackgroundRow()
         return nil
+    }
+
+    /// Sets the Title bar control from kitty.conf: Hidden when hide_window_decorations is titlebar-only
+    /// (or yes), otherwise the macos_titlebar_color value; a colour value selects Colour and fills the well.
+    private func loadTitleBar(_ lines: [String]) {
+        let hide = KittyConf.read("hide_window_decorations", in: lines)
+        let color = KittyConf.read("macos_titlebar_color", in: lines)
+        let colorValue = (color?.commented ?? true) ? "system" : (color?.value ?? "system")
+        if let hide = hide, !hide.commented, ["titlebar-only", "yes"].contains(hide.value) {
+            titleBarControl.selectedSegment = 3
+        } else {
+            switch colorValue {
+            case "system", "light", "dark": titleBarControl.selectedSegment = 0
+            case "background": titleBarControl.selectedSegment = 1
+            default: titleBarControl.selectedSegment = 2
+            }
+        }
+        if let c = NSColor(hex: colorValue) { titleBarWell.color = c }
+        titleBarWell.isEnabled = titleBarControl.selectedSegment == 2
+    }
+
+    @objc private func titleBarChanged(_ sender: Any?) {
+        let index = titleBarControl.selectedSegment
+        guard Self.titleBarModes.indices.contains(index) else { return }
+        let mode = Self.titleBarModes[index]
+        titleBarWell.isEnabled = mode == "colour"
+        do {
+            let lines = try KittyConf.file.readLines()
+            let wasHidden = KittyConf.read("hide_window_decorations", in: lines).map {
+                !$0.commented && ["titlebar-only", "yes"].contains($0.value)
+            } ?? false
+            var changed = false
+            if mode == "hidden" {
+                changed = try KittyConf.write("hide_window_decorations", "titlebar-only")
+            } else {
+                if wasHidden { changed = try KittyConf.write("hide_window_decorations", "no") || changed }
+                let value = mode == "colour" ? titleBarWell.color.hexString : mode
+                changed = try KittyConf.write("macos_titlebar_color", value) || changed
+            }
+            guard changed else { return }
+            // kitty applies hide_window_decorations only to windows it opens after the change.
+            let hiddenChanged = (mode == "hidden") != wasHidden
+            status.stringValue = "Saved: title bar \(mode)."
+                + (hiddenChanged ? " Quit kitty (Cmd+Q) and open it again to show or hide the bar."
+                    : (reloadKitty() ? " kitty reloaded." : " Applies when kitty starts."))
+        } catch {
+            status.stringValue = "Could not save the title bar: \(error.localizedDescription)"
+        }
+    }
+
+    private func titleBarColourChanged() {
+        guard titleBarControl.selectedSegment == 2 else { return }
+        do {
+            if try KittyConf.write("macos_titlebar_color", titleBarWell.color.hexString) {
+                status.stringValue = "Saved: title bar \(titleBarWell.color.hexString)."
+                    + (reloadKitty() ? " kitty reloaded." : " Applies when kitty starts.")
+            }
+        } catch {
+            status.stringValue = "Could not save the title bar colour: \(error.localizedDescription)"
+        }
     }
 
     /// The Background colour row of the kitty card shows the same value as the drawer's Background row.
