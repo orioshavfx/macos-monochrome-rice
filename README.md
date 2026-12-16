@@ -22,6 +22,8 @@ A monochrome macOS terminal setup: black, white and greys only.
 
 macOS only. sysviz needs macOS 14.2 or newer.
 
+> **macOS 27.3 breaks parts of cberry.** macOS no longer lets cberry move a window to another desktop: Shift+Opt+1…6, Ctrl+Opt+1…6 and Cmd+Shift+H/L switch desktops without taking the window, and the scratchpad (Opt+T) opens Finder as a normal window. Tiling, focus, binds and switching desktops (Opt+1…6) still work. 27.3 also split the Accessibility permission: add `~/bin/cberry` under Privacy & Security > **System & App Protection Override** as well as **Accessibility** (again after every rebuild). Everything works on macOS 27.2.x.
+
 ## Shortcuts
 
 | Keys | Action |
