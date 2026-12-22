@@ -1,0 +1,380 @@
+/* Store, community and help pages. Their colours come from recolor.js; this is what it cannot know. */
+body {
+	background-color: var(--rs-bg) !important;
+}
+/* community home and game hubs lie on a screenshot that Valve serves already tinted blue; so do some
+   store pages. A player's own profile background is a different picture and stays. */
+.apphub_background,
+[style*="storepagebackground"],
+[style*="page_bg_generated"] {
+	background-image: none !important;
+	background-color: var(--rs-bg) !important;
+}
+/* a game's page: Valve tints its screenshot blue and lays it behind everything */
+.game_page_background,
+.game_page_background.game {
+	background: var(--rs-bg) !important;
+}
+.game_page_background_ctn,
+.game_background_lighten {
+	display: none !important;
+}
+.game_background_glow {
+	background: none !important;
+}
+.discount_pct,
+.bundle_base_discount,
+.search_discount > span,
+[class*="StoreSalePriceBox"] ~ [class*="Discount"],
+.StoreSaleDiscountBox {
+	background: var(--rs-fg) !important;
+	color: var(--rs-ink) !important;
+}
+.btnv6_green_white_innerfade,
+.btn_green_steamui,
+.btn_addtocart > a,
+.btn_addtocart .btn_medium {
+	background: var(--rs-fg) !important;
+	color: var(--rs-ink) !important;
+	text-shadow: none !important;
+}
+.btnv6_green_white_innerfade > span,
+.btn_green_steamui > span,
+.btn_addtocart span {
+	background: transparent !important;
+	color: var(--rs-ink) !important;
+	text-shadow: none !important;
+}
+
+/* --- Community -------------------------------------------------------------------------------
+   As in the library: framed blocks with their title in the line, monospace labels. Cards keep Steam's
+   sizes, because a script lays them out in rows. */
+.apphub_Card {
+	box-sizing: content-box;
+	overflow: hidden;
+	background: var(--rs-s1) !important;
+	border: 1px solid var(--rs-box) !important;
+	border-radius: 6px;
+	transition: border-color .12s;
+}
+.apphub_Card.interactable:hover,
+.apphub_Card.interactable:focus-visible {
+	border-color: var(--rs-fg) !important;
+}
+.apphub_CardContentAuthorBlock,
+.apphub_CardContentDiscussionType {
+	background: transparent !important;
+	border-top: 1px solid var(--rs-box) !important;
+}
+.apphub_Card.interactable:hover .apphub_CardContentAuthorBlock,
+.apphub_Card.interactable:hover .apphub_CardContentDiscussionType {
+	background: var(--rs-sel) !important;
+}
+.apphub_CardBG,
+.apphub_CardAnnouncementBG {
+	display: none !important;
+}
+.apphub_CardContentPreviewImage {
+	border-radius: 3px;
+}
+.apphub_CardContentTitle,
+.apphub_CardContentTitle a {
+	color: var(--rs-text) !important;
+	font-size: 13px !important;
+}
+.apphub_CardContentAppName,
+.apphub_CardContentAppName a,
+.apphub_CardContentAuthorName,
+.apphub_CardContentAuthorName a,
+.apphub_CardContentMoreLink a,
+.apphub_CardContentDiscussionType {
+	color: var(--rs-t2) !important;
+	font-family: var(--rs-mono) !important;
+	font-size: 12px !important;
+}
+.apphub_CardContentMoreLink a {
+	font-size: 10px !important;
+}
+.apphub_Card.interactable:hover :is(.apphub_CardContentAppName, .apphub_CardContentAuthorName) a {
+	color: var(--rs-fg) !important;
+}
+.apphub_CardCommentCount,
+.apphub_CardRating,
+.apphub_UserReviewCardContent .found_helpful,
+.apphub_UserReviewCardContent .vote_header .hours,
+.apphub_CardContentMain .apphub_CardTextContent .date_posted,
+.apphub_CardContentNewsDate,
+.apphub_CardContentGuideForApp {
+	color: var(--rs-t3) !important;
+	font-family: var(--rs-mono) !important;
+	font-size: 11px !important;
+}
+.apphub_UserReviewCardContent .review_award_aggregated,
+.apphub_CardMetaData .review_award_aggregated {
+	color: var(--rs-t2) !important;
+	font: 12px var(--rs-mono) !important;
+}
+.apphub_UserReviewCardContent .apphub_CardTextContent,
+.apphub_CardContentNewsDesc,
+.apphub_CardContentGuideDesc {
+	color: var(--rs-t2) !important;
+}
+.apphub_UserReviewCardContent .vote_header .title {
+	color: var(--rs-fg) !important;
+	font-weight: 600;
+}
+/* Steam's blue thumbs and award ribbons; which way the thumb points still tells */
+.apphub_UserReviewCardContent .thumb img,
+.apphub_Card .reward_btn_icon {
+	filter: grayscale(1) brightness(1.25);
+}
+.apphub_UserReviewCardContent .thumb img {
+	border-radius: 4px;
+}
+.apphub_CardContentMain .UserReviewCardContent_Footer .gradient {
+	background: linear-gradient(to bottom, transparent, var(--rs-s1)) !important;
+}
+.apphub_CardContentMain .UserReviewCardContent_Footer .content {
+	background: var(--rs-s1) !important;
+}
+.apphub_CardContentGuideTitle {
+	background: var(--rs-sel) !important;
+	border-radius: 4px;
+}
+.apphub_CardContentType:not(.guide) {
+	display: inline-block;
+	margin: 10px;
+	padding: 3px 8px;
+	background: var(--rs-bg) !important;
+	border: 1px solid var(--rs-box);
+	border-radius: 4px;
+	color: var(--rs-text) !important;
+	font: 12px/18px var(--rs-mono) !important;
+}
+.apphub_GetMoreContent a {
+	color: var(--rs-t2) !important;
+	font: 13px var(--rs-mono) !important;
+}
+
+.apphub_sectionTabs {
+	gap: 0 !important;
+	margin: 0 !important;
+	padding: 0 !important;
+}
+.apphub_sectionTab,
+a.apphub_sectionTab {
+	margin-inline-end: 18px !important;
+	padding: 6px 0 9px !important;
+	border-bottom: 1px solid transparent;
+	color: var(--rs-t2) !important;
+	font: 400 13px/20px var(--rs-mono) !important;
+	text-transform: lowercase;
+	opacity: 1 !important;
+}
+a.apphub_sectionTab:hover {
+	color: var(--rs-fg) !important;
+}
+a.apphub_sectionTab.active {
+	border-bottom: 1px solid var(--rs-fg) !important;
+	color: var(--rs-fg) !important;
+}
+
+/* its front page */
+.community_home_title {
+	color: var(--rs-fg) !important;
+	font: 600 22px/28px var(--rs-sans) !important;
+}
+.community_home_subtitle {
+	padding-top: 4px !important;
+	color: var(--rs-t3) !important;
+	font: 13px/19px var(--rs-sans) !important;
+}
+.community_home_header_bg,
+.community_home_search_divider {
+	display: none !important;
+}
+.community_home_app_shortcuts,
+.community_home_search_box {
+	background: none !important;
+}
+.community_home_shortcut_content {
+	min-height: 0 !important;
+	padding: 10px 0 0 !important;
+}
+.community_home_app_shortcuts .community_home_shortcut_content {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 24px;
+}
+.community_home_app_shortcuts_list,
+.community_home_login {
+	flex: 1 1 0;
+	min-width: 0;
+}
+.community_home_app_shortcuts_list,
+.community_home_login,
+.community_home_search_content {
+	position: relative;
+	box-sizing: border-box;
+	padding: 18px 14px 14px !important;
+	border: 1px solid var(--rs-box);
+	border-radius: 6px;
+}
+.community_home_app_shortcuts_list_header,
+.community_home_search_title {
+	position: absolute;
+	top: -10px;
+	left: 12px;
+	max-width: calc(100% - 24px);
+	box-sizing: border-box;
+	padding: 0 7px !important;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: var(--rs-bg);
+	color: var(--rs-text) !important;
+	font: 600 13px/20px var(--rs-mono) !important;
+	text-transform: lowercase !important;
+}
+.community_home_search_ctn + .community_home_search_divider + .community_home_search_ctn {
+	margin-top: 24px;
+}
+.community_home_header .appHubShortcut {
+	float: none !important;
+	width: auto !important;
+	height: auto !important;
+	min-height: 0 !important;
+	margin: 0 -6px !important;
+	padding: 6px !important;
+	border-radius: 4px;
+}
+.community_home_header .appHubShortcut:hover {
+	background: var(--rs-sel);
+}
+.community_home_header .appHubShortcut a.appHubShortcut_Title {
+	color: var(--rs-text) !important;
+	text-decoration: none !important;
+}
+.community_home_header .new_items_num,
+.community_home_header .new_items_text {
+	color: var(--rs-t3) !important;
+	font: 11px/16px var(--rs-mono) !important;
+}
+.community_home_search_apps,
+.community_home_search_players {
+	margin: 0 !important;
+	padding: 0 !important;
+	background: none !important;
+	border: 0 !important;
+	box-shadow: none !important;
+}
+input.community_home_search_app_input,
+input.community_home_search_players_input {
+	background: none !important;
+	color: var(--rs-text) !important;
+	font: 13px var(--rs-sans) !important;
+}
+.community_home_sort_buttons {
+	font-size: 0 !important; /* the bare word "Viewing" */
+}
+.community_home_tabs {
+	padding-top: 18px;
+}
+.community_home_sort_buttons a,
+.community_home_sort_buttons a > span {
+	background: none !important;
+	border: 0 !important;
+	box-shadow: none !important;
+	color: var(--rs-t3) !important;
+	font: 12px/20px var(--rs-mono) !important;
+	text-shadow: none !important;
+	text-transform: lowercase !important;
+}
+.community_home_sort_buttons a > span {
+	padding: 0 6px !important;
+}
+.community_home_sort_buttons a:hover > span,
+.community_home_sort_buttons a.btn_darkblue_white_innerfade > span {
+	color: var(--rs-fg) !important;
+}
+div#footer.compact .footer_content {
+	background: var(--rs-bg) !important;
+}
+.responsive_optin_link .btn_medium,
+.responsive_optin_link .btn_medium > span {
+	background: none !important;
+	color: var(--rs-t3) !important;
+	font: 11px/20px var(--rs-sans) !important;
+}
+div#footer.compact .footer_content #footerText,
+div#footer.compact .footer_content #footerText :is(a, span) {
+	color: var(--rs-t3) !important;
+	font-size: 11px !important;
+}
+div#footer.compact .footer_content #footerText a:hover {
+	color: var(--rs-fg) !important;
+}
+
+/* a wide window: the header becomes a column beside the feed, like the game list in the library */
+@media (min-width: 1330px) {
+	.apphub_background:has(> .community_home_header) {
+		display: grid;
+		grid-template: auto minmax(0, 1fr) / 290px minmax(0, 1fr) auto;
+		grid-template-areas: "side tabs sort" "side feed feed";
+		column-gap: 28px;
+		align-content: start;
+		height: auto !important;
+		padding: 22px calc((100% - 1266px) / 2) 0;
+	}
+	.apphub_background:has(> .community_home_header) > div:not([class], [id]) {
+		display: none;
+	}
+	.apphub_background > .community_home_header {
+		grid-area: side;
+		align-self: start;
+		width: auto;
+		margin: 0;
+		padding: 0 0 150px;
+	}
+	.apphub_background > .community_home_tabs {
+		grid-area: tabs;
+		width: 100%;
+		margin: 0;
+		padding: 0 0 16px;
+	}
+	.apphub_background > .community_home_sort_options {
+		grid-area: sort;
+		width: auto;
+		margin: 0;
+		padding: 6px 0 0;
+		white-space: nowrap;
+	}
+	.apphub_background:has(> .community_home_header) > .apphub_Content {
+		grid-area: feed;
+		width: 100%;
+		margin: 0;
+	}
+	.community_home_header > :is(.community_home_app_shortcuts, .community_home_search_box) {
+		float: none;
+		width: auto;
+		margin-top: 18px;
+	}
+	.community_home_header > .community_home_search_box {
+		margin-top: 14px;
+	}
+	.community_home_app_shortcuts .community_home_shortcut_content {
+		flex-direction: column;
+	}
+	.community_home_app_shortcuts_list,
+	.community_home_login {
+		width: 100%;
+	}
+	html body:has(.community_home_header) div#footer.compact .footer_content {
+		width: 290px;
+		max-width: none;
+		margin-left: calc((100vw - 1266px) / 2);
+	}
+	html body:has(.community_home_header) div#footer.compact .footer_content #footerText {
+		padding-inline: 0;
+	}
+}

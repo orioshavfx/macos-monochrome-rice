@@ -1,0 +1,8 @@
+{
+	"name": "rice-protondb",
+	"common_name": "ProtonDB for the rice",
+	"description": "Fetches ProtonDB ratings for the Monochrome Rice theme, which shows them on a game's library page.",
+	"version": "0.2.0",
+	"useBackend": true,
+	"backendType": "lua"
+}

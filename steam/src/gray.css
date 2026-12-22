@@ -1,0 +1,10 @@
+/* Background: gray, until recolor.js has set the attribute that decides (it follows the switch in the status line). */
+:root:not([data-rs-bg]) {
+	--rs-bg: #282828;
+	--rs-s1: #303030;
+	--rs-sel: #404040;
+	--rs-line: #3c3c3c;
+	--rs-box: #4d4d4d;
+	--rs-t3: #a3a3a3;
+	--rs-t2: #bababa;
+}

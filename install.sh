@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
 # monochrome-macos-rice installer.
-# Usage: ./install.sh [--update] [--rebuild]
+# Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam]
 #   --update   git pull --ff-only this checkout first, list the new commits, then install
 #   --rebuild  ignore the build stamps and rebuild every component
+#   --no-steam leave Steam alone from now on (no Millennium, theme or NotProton); --steam undoes it
 # Safe to run again: unchanged files and components are skipped, changed files
 # are backed up as <file>.bak-<timestamp> before they are replaced.
 set -Eeuo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./install.sh [--update] [--rebuild]
+Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam]
   --update    git pull --ff-only this checkout, list the new commits, then install
   --rebuild   ignore the build stamps and rebuild every component
+  --no-steam  leave Steam alone, now and in later runs (no Millennium, theme or NotProton)
+  --steam     undo --no-steam
   -h, --help  show this help
 EOF
 }
 UPDATE=0
 REBUILD=0
+STEAM_CHOICE=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --update)  UPDATE=1 ;;
         --rebuild) REBUILD=1 ;;
+        --steam)   STEAM_CHOICE=yes ;;
+        --no-steam) STEAM_CHOICE=no ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -36,6 +42,12 @@ APP_DIR="$HOME/Applications"
 STATE_DIR="$HOME/.local/state/monochrome-macos-rice"
 # Full output of every long build or install goes here, one file per run.
 LOG_DIR="$STATE_DIR/logs"
+# Exists after --no-steam. Written before --update restarts the script, so the choice survives it.
+NO_STEAM="$STATE_DIR/no-steam"
+case "$STEAM_CHOICE" in
+    yes) rm -f "$NO_STEAM" ;;
+    no)  mkdir -p "$STATE_DIR" && touch "$NO_STEAM" ;;
+esac
 # One <name>.stamp per built component: the inputs of its last successful build.
 BUILD_STAMP_DIR="$STATE_DIR/build"
 START_TIME="$(date +%s)"
@@ -52,6 +64,12 @@ SUBLIME_SCHEME="Monokai Gravity.sublime-color-scheme"
 VSCODIUM_EXTENSIONS=()
 VSCODIUM_THEME="Dark Modern"
 VSCODIUM_ICONS=""
+
+# Steam: Millennium (loads the theme in steam/) and NotProton.
+MILLENNIUM_VERSION="3.8.0"
+MILLENNIUM_SHA256_ARM64="95643a5cf03dd67b1790f3d49ba60103a941a3455dbb4603607403872dc26494"
+MILLENNIUM_SHA256_X86_64="86bc4f9bb0824a17caec1fc5f0bf8cd70f0c091f632e04bab33bafa0b27a4edb"
+NOTPROTON_CASK="notprotonnot/notproton/notproton"
 
 CRANBERRY_URL="https://github.com/emreekici3/cranberry.git"
 CRANBERRY_REV="42b5ed9"
@@ -612,6 +630,79 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+step "Steam (Millennium, theme, ProtonDB plugin, NotProton)"
+# Not fatal, and skipped without Steam. Steam's own files are not changed; the theme goes into the
+# millennium folder next to them, where Millennium looks for themes.
+STEAM_DIR="$HOME/Library/Application Support/Steam/Steam.AppBundle/Steam/Contents/MacOS"
+MILLENNIUM_DIR="$HOME/Library/Application Support/Millennium"
+STEAM_NOTES=""
+
+install_millennium() {
+    local arch=arm64 sha="$MILLENNIUM_SHA256_ARM64" key tgz="$WORK/millennium.tar.gz" src="$WORK/millennium"
+    if [ "$(sysctl -in hw.optional.arm64 2>/dev/null)" != 1 ]; then
+        arch=x86_64
+        sha="$MILLENNIUM_SHA256_X86_64"
+    fi
+    key="version=$MILLENNIUM_VERSION sha256=$sha"
+    if stamp_current millennium "$key" "$MILLENNIUM_DIR/runtime/current/millennium"; then
+        info "unchanged, skipped: Millennium"
+        return 0
+    fi
+    clear_stamp millennium
+    run_long "downloading Millennium" curl -fL --connect-timeout 20 --max-time 600 --retry 2 -o "$tgz" \
+        "https://github.com/SteamClientHomebrew/Millennium/releases/download/v$MILLENNIUM_VERSION/millennium-v$MILLENNIUM_VERSION-darwin-$arch.tar.gz" \
+        || return 1
+    if [ "$(shasum -a 256 "$tgz" | cut -d' ' -f1)" != "$sha" ]; then
+        warn "the Millennium download does not match its checksum"
+        return 1
+    fi
+    mkdir -p "$src" "$BIN_DIR" && tar -xzf "$tgz" -C "$src" || return 1
+    "$src/millennium" install --from "$src" || return 1
+    if [ ! -e "$BIN_DIR/millennium" ] || [ -L "$BIN_DIR/millennium" ]; then
+        ln -sfn "$MILLENNIUM_DIR/runtime/current/millennium" "$BIN_DIR/millennium" || return 1
+    fi
+    write_stamp millennium "$key"
+    info "installed  Millennium $MILLENNIUM_VERSION"
+}
+
+install_notproton() {
+    if [ "$(sysctl -in hw.optional.arm64 2>/dev/null)" != 1 ] || [ "$mac_major" -lt 15 ]; then
+        info "NotProton needs Apple silicon and macOS 15 or newer; skipped."
+        return 0
+    fi
+    # It updates itself, so an installed copy is left alone.
+    if [ -d "/Applications/NotProton.app" ] || [ -d "$APP_DIR/NotProton.app" ]; then
+        info "already installed  NotProton"
+    else
+        run_long "installing NotProton" "$BREW" install --cask "$NOTPROTON_CASK" || return 1
+    fi
+}
+
+if [ -e "$NO_STEAM" ]; then
+    info "skipped: --no-steam was used. Run ./install.sh --steam to turn it on."
+elif [ ! -d "$STEAM_DIR" ]; then
+    info "Steam not found; skipped. Install Steam, sign in once, quit it and run ./install.sh again."
+elif pgrep -xq steam_osx; then
+    # Millennium writes its settings when Steam quits, over anything changed meanwhile.
+    warn "Steam is running; skipped. Quit Steam and run ./install.sh again."
+    STEAM_NOTES="
+    5. Quit Steam and run ./install.sh again to install its theme."
+else
+    # The theme first: Millennium starts watching for Steam as soon as it is installed.
+    if ! bash "$REPO_DIR/steam/install.sh" | sed 's/^/    /'; then
+        warn "the Steam theme was not installed."
+    elif ! install_millennium; then
+        warn "Millennium was not installed; Steam keeps its own look."
+    fi
+    install_notproton || warn "NotProton was not installed; see https://github.com/NotProtonNot/NotProton"
+    STEAM_NOTES="
+    5. Open Steam. The first time, macOS asks for your password so Millennium can
+       load into it. If the theme does not appear: ~/bin/millennium load
+    6. For Windows games: open NotProton and follow it. It needs CrossOver with a
+       paid licence. See \"Steam\" in the README if macOS refuses to open the app."
+fi
+
+# ---------------------------------------------------------------------------
 step "Neovim plugins (LazyVim)"
 # Not fatal: without network the plugins are fetched on the first nvim start instead.
 if command -v nvim >/dev/null 2>&1; then
@@ -655,5 +746,5 @@ cat <<EOF
        cberry resize binds): System Settings > Keyboard > Keyboard Shortcuts >
        App Shortcuts > All Applications, menu title "Hide Others", Ctrl+Shift+Cmd+H.
     3. Open kitty (a new fish shell).
-    4. Press Opt+U, or type \`setup\`, to open Rice Settings.
+    4. Press Opt+U, or type \`setup\`, to open Rice Settings.$STEAM_NOTES
 EOF

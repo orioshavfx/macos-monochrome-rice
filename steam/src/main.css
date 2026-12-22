@@ -1,0 +1,653 @@
+/* Main window. Steam's own pages stay; its tabs, game list and bottom bar give way to main.js (elements #rs-*). */
+:root {
+	--rs-top: 48px;
+	--rs-foot: 30px;
+	--rs-list: 296px;
+	--rs-ctl: 180px;
+}
+:root.rs-on .$(OuterFrame) {
+	box-sizing: border-box !important;
+	padding-bottom: var(--rs-foot) !important;
+	background: var(--rs-bg) !important;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) {
+	box-sizing: border-box !important;
+	display: flex !important;
+	flex-direction: row !important;
+	align-items: center !important;
+	height: var(--rs-top) !important;
+	min-height: var(--rs-top) !important;
+	padding: 0 16px 0 0 !important;
+	border-bottom: 1px solid var(--rs-line) !important;
+	background: var(--rs-bg) !important;
+	box-shadow: none !important;
+	-webkit-app-region: drag;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) > .$(TitleBar@FocusNavigationRoot) {
+	display: contents !important;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(DragArea@FocusNavigationRoot) {
+	order: 1;
+	flex: 1 1 0 !important;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(TitleBarControls@FocusNavigationRoot) {
+	order: 2;
+	flex: none !important;
+	margin: 0 !important;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(WindowControls@FocusNavigationRoot) {
+	width: 0 !important;
+	min-width: 0 !important;
+}
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(SuperNavBar@FocusNavigationRoot),
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(RootMenuBar@FocusNavigationRoot),
+:root.rs-on .$(TopBar@FocusNavigationRoot) .$(RootMenuBar@RootMenuButton),
+:root.rs-on .$(BottomBarContainer),
+:root.rs-on .$(BottomBar@BottomBarContainer),
+:root.rs-on .$(URLBar@URLBarText) {
+	display: none !important;
+}
+[data-rs-lights] {
+	position: fixed !important;
+	z-index: 100;
+	left: 16px !important;
+	right: auto !important;
+	top: 18px !important;
+	display: flex !important;
+	flex-direction: row !important;
+	align-items: center !important;
+	gap: 8px !important;
+	width: auto !important;
+	height: 12px !important;
+	margin: 0 !important;
+	padding: 0 !important;
+	background: none !important;
+}
+/* close, minimize, zoom from the left; Steam on the Mac has them the other way round */
+:root [data-rs-lights] {
+	direction: ltr !important;
+	transform: none !important;
+}
+:root [data-rs-lights] > .windowControlButton { order: 3 !important; }
+:root [data-rs-lights] > .windowControlButton.minimizeButton { order: 2 !important; }
+:root [data-rs-lights] > .windowControlButton.closeButton { order: 1 !important; }
+
+/* --- Library frame */
+:root.rs-on .$(ContentFrame) {
+	overflow: clip !important;
+	background: var(--rs-bg) !important;
+}
+:root.rs-own .$(LeftListSizableContainer@LibraryWindowDivider),
+:root.rs-own .$(LibraryWindowDivider@LeftListSizableContainer) {
+	display: none !important;
+}
+:root.rs-on .$(MainPanel@LibraryWindowDivider) {
+	box-sizing: border-box !important;
+	margin: 24px 16px 16px 0 !important;
+	border-radius: 6px !important;
+	overflow: hidden !important;
+	background: var(--rs-bg) !important;
+}
+:root.rs-own .$(MainPanel@LibraryWindowDivider) {
+	margin-left: calc(var(--rs-list) + 16px) !important;
+}
+
+/* --- Game page */
+.$(PlayButtonContainer) .$(PlayButton@PlayButtonContainer),
+.$(PlayButtonContainer) .$(StreamingSelector) {
+	background: var(--rs-fg) !important;
+	color: var(--rs-ink) !important;
+	box-shadow: none !important;
+}
+.$(PlayButtonContainer):not(.$(ShowingStreaming)) .$(PlayButton@PlayButtonContainer) {
+	border-radius: 6px !important;
+}
+.$(PlayButtonContainer) .$(ButtonText@PlayButtonContainer) {
+	color: var(--rs-ink) !important;
+	font-family: var(--rs-sans) !important;
+	font-size: 14px !important;
+	font-weight: 600 !important;
+	text-transform: none !important;
+	letter-spacing: 0 !important;
+}
+.$(PlayButtonContainer) .$(PlayButton@PlayButtonContainer) svg,
+.$(PlayButtonContainer) .$(PlayButton@PlayButtonContainer) svg *,
+.$(PlayButtonContainer) .$(StreamingSelector) svg * {
+	fill: var(--rs-ink) !important;
+	color: var(--rs-ink) !important;
+}
+.$(PlayButtonContainer) .$(ShutdownAppButton) {
+	background: var(--rs-sel) !important;
+}
+.$(PlayBarLabel),
+.$(PlayBarDetailLabel) {
+	font-family: var(--rs-mono) !important;
+	text-transform: lowercase !important;
+	letter-spacing: 0 !important;
+}
+
+/* --- Our own elements */
+[id^="rs-"],
+[id^="rs-"] * {
+	box-sizing: border-box;
+}
+[id^="rs-"] {
+	font: 400 13px/1.4 var(--rs-sans);
+	color: var(--rs-text);
+}
+[id^="rs-"][hidden],
+[id^="rs-"] [hidden] {
+	display: none !important;
+}
+[id^="rs-"] button {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+	-webkit-app-region: no-drag;
+}
+[id^="rs-"] button:focus-visible {
+	outline: 1px solid var(--rs-fg);
+	outline-offset: 1px;
+}
+[id^="rs-"] input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	padding: 0;
+	border: 0;
+	outline: 0;
+	background: none;
+	box-shadow: none;
+	color: var(--rs-text);
+	font: inherit;
+	-webkit-app-region: no-drag;
+}
+[id^="rs-"] input::placeholder {
+	color: var(--rs-t3);
+	opacity: 1;
+	font-style: normal;
+}
+
+#rs-top {
+	position: fixed;
+	z-index: 90;
+	left: 92px;
+	right: var(--rs-ctl);
+	top: 0;
+	height: calc(var(--rs-top) - 1px);
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	-webkit-app-region: drag;
+}
+#rs-top nav {
+	display: flex;
+	height: 100%;
+	gap: 4px;
+	font-family: var(--rs-mono);
+}
+#rs-top nav button {
+	padding: 0 10px;
+	color: var(--rs-t2);
+}
+#rs-top nav button:hover {
+	color: var(--rs-fg);
+}
+#rs-top nav button[aria-current] {
+	color: var(--rs-fg);
+	box-shadow: inset 0 -1px 0 var(--rs-fg);
+}
+#rs-top .hist {
+	display: flex;
+	font-family: var(--rs-mono);
+	font-size: 16px;
+	color: var(--rs-t2);
+}
+#rs-top .hist button {
+	width: 28px;
+	height: 28px;
+	border-radius: 4px;
+	text-align: center;
+}
+#rs-top .hist button:hover {
+	background: var(--rs-sel);
+	color: var(--rs-fg);
+}
+#rs-search {
+	position: relative;
+	flex: 1 1 220px;
+	max-width: 420px;
+	margin-left: auto;
+}
+#rs-search label {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	height: 30px;
+	padding: 0 10px;
+	border: 1px solid var(--rs-line);
+	border-radius: 6px;
+	color: var(--rs-t3);
+}
+#rs-search label:focus-within {
+	border-color: var(--rs-t3);
+}
+#rs-search i {
+	font: 400 12px/1 var(--rs-mono);
+}
+#rs-pop {
+	position: absolute;
+	left: 0;
+	right: 0;
+	top: 36px;
+	padding: 4px;
+	border: 1px solid var(--rs-box);
+	border-radius: 6px;
+	background: var(--rs-s1);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+#rs-pop button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: 32px;
+	padding: 0 8px;
+	border-radius: 4px;
+}
+#rs-pop button.on {
+	background: var(--rs-sel);
+	color: var(--rs-fg);
+}
+
+.rs-ell {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.rs-num {
+	color: var(--rs-t3);
+	font: 400 12px/1 var(--rs-mono);
+	white-space: nowrap;
+}
+.rs-ico {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	border-radius: 3px;
+	object-fit: cover;
+	background: var(--rs-sel);
+}
+
+/* a framed block: its title sits in the line */
+.rs-box {
+	position: relative;
+	border: 1px solid var(--rs-box);
+	border-radius: 6px;
+}
+.rs-box.live {
+	border-color: var(--rs-fg);
+}
+.rs-box > h2 {
+	position: absolute;
+	z-index: 1;
+	top: -10px;
+	left: 12px;
+	max-width: calc(100% - 24px);
+	margin: 0;
+	padding: 0 7px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	background: var(--rs-bg);
+	color: var(--rs-text);
+	font: 600 13px/20px var(--rs-mono);
+	text-transform: lowercase;
+	letter-spacing: 0;
+}
+.rs-box > h2 small {
+	color: var(--rs-t3);
+	font-size: 13px;
+	font-weight: 400;
+}
+
+#rs-list {
+	position: fixed;
+	z-index: 20;
+	left: 16px;
+	top: calc(var(--rs-top) + 24px);
+	bottom: calc(var(--rs-foot) + 16px);
+	width: calc(var(--rs-list) - 16px);
+	display: flex;
+	flex-direction: column;
+	padding: 16px 0 6px;
+}
+#rs-list label {
+	flex: none;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	height: 30px;
+	margin: 0 14px 6px;
+	border-bottom: 1px solid var(--rs-line);
+	color: var(--rs-t3);
+	font-family: var(--rs-mono);
+}
+#rs-list .rows {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 8px;
+}
+#rs-list .grp {
+	display: flex;
+	justify-content: space-between;
+	width: 100%;
+	padding: 6px 8px;
+	color: var(--rs-t3);
+	font: 400 12px/18px var(--rs-mono);
+}
+#rs-list .grp:hover {
+	color: var(--rs-text);
+}
+#rs-list .row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	height: 32px;
+	padding: 0 8px;
+	border-radius: 4px;
+	content-visibility: auto;
+	contain-intrinsic-height: 32px;
+}
+#rs-list .row.off {
+	color: var(--rs-t3);
+}
+#rs-list .row:hover {
+	background: var(--rs-s1);
+}
+#rs-list .row[aria-current] {
+	background: var(--rs-sel);
+	color: var(--rs-fg);
+}
+
+/* the frame around Steam's own library pages */
+#rs-frame {
+	position: fixed;
+	z-index: 21;
+	pointer-events: none;
+}
+/* ProtonDB, at the right end of the same line */
+#rs-frame button {
+	position: absolute;
+	top: -10px;
+	right: 12px;
+	padding: 0 7px;
+	background: var(--rs-bg);
+	font: 400 13px/20px var(--rs-mono);
+	pointer-events: auto;
+}
+#rs-frame button span { color: var(--rs-t3); }
+#rs-frame button b { font-weight: 600; }
+#rs-frame button:hover b { text-decoration: underline; }
+#rs-frame .platinum { color: #c3d3df; }
+#rs-frame .gold { color: #d9b64a; }
+#rs-frame .silver { color: #b0b0b0; }
+#rs-frame .bronze { color: #cd8a4e; }
+#rs-frame .borked { color: #ff6b61; }
+#rs-frame .native { color: #a3cf7a; }
+#rs-frame h2 { max-width: calc(100% - 260px); }
+
+#rs-home {
+	position: fixed;
+	z-index: 22;
+	left: var(--rs-list);
+	right: 0;
+	top: var(--rs-top);
+	bottom: var(--rs-foot);
+	overflow-y: auto;
+	padding: 24px 16px 16px;
+	background: var(--rs-bg);
+}
+:root:not(.rs-own) #rs-home {
+	left: var(--rs-home-left, 0px);
+}
+#rs-home .in {
+	min-height: 100%;
+	display: flex;
+	flex-direction: column;
+	gap: 26px;
+}
+#rs-home .duo {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 26px 16px;
+}
+#rs-home .cont {
+	flex: 3 1 460px;
+	min-width: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 20px;
+	padding: 18px 16px 16px;
+}
+#rs-home .hero {
+	flex: 1 1 320px;
+	min-height: 268px;
+	position: relative;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--rs-sel);
+}
+#rs-home .hero img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+#rs-home .info {
+	flex: 1 1 210px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+#rs-home h1 {
+	margin: 0;
+	color: var(--rs-fg);
+	font: 600 26px/1.15 var(--rs-sans);
+	overflow-wrap: anywhere;
+}
+#rs-home dl {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 6px 16px;
+	margin: 0;
+	font: 400 13px/20px var(--rs-mono);
+}
+#rs-home dt {
+	color: var(--rs-t3);
+}
+#rs-home dd {
+	margin: 0;
+}
+.rs-bar {
+	--p: 0%;
+	height: 10px;
+	background: repeating-linear-gradient(90deg, var(--rs-bg) 0 2px, transparent 2px 8px), linear-gradient(90deg, var(--rs-text) var(--p), var(--rs-box) var(--p));
+}
+#rs-home .acts {
+	display: flex;
+	gap: 8px;
+	margin-top: auto;
+}
+#rs-home .acts button {
+	height: 44px;
+	padding: 0 16px;
+	border: 1px solid var(--rs-box);
+	border-radius: 6px;
+	text-align: center;
+}
+#rs-home .acts button:hover {
+	border-color: var(--rs-t3);
+}
+#rs-home .acts .go {
+	flex: 1;
+	border: 0;
+	background: var(--rs-fg);
+	color: var(--rs-ink);
+	font-size: 14px;
+	font-weight: 600;
+}
+#rs-home .acts .go:hover {
+	background: #dcdcdc;
+}
+#rs-home .friends {
+	flex: 1 1 210px;
+	min-width: 0;
+	padding: 14px 8px 8px;
+	max-height: 340px;
+	overflow: visible;
+	display: flex;
+	flex-direction: column;
+}
+#rs-home .friends button {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	width: 100%;
+	padding: 6px;
+	border-radius: 4px;
+}
+#rs-home .friends button:hover {
+	background: var(--rs-s1);
+}
+#rs-home .friends img {
+	flex: none;
+	width: 30px;
+	height: 30px;
+	border-radius: 6px;
+}
+#rs-home .friends button small {
+	display: block;
+	font-size: 12px;
+	color: var(--rs-t3);
+}
+#rs-home .friends .online { color: #6cbdd6; }
+#rs-home .friends .ingame { color: #a3cf7a; }
+#rs-home .friends p {
+	margin: 6px;
+	color: var(--rs-t3);
+}
+#rs-home .recent {
+	flex: 1;
+	padding: 20px 16px 16px;
+}
+#rs-home .caps {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 16px;
+}
+#rs-home .cap {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+#rs-home .cap .art {
+	position: relative;
+	aspect-ratio: 2 / 3;
+	overflow: hidden;
+	border-radius: 4px;
+	background: var(--rs-sel);
+}
+#rs-home .cap .art::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: 4px;
+}
+#rs-home .cap:hover .art::after {
+	box-shadow: inset 0 0 0 1px var(--rs-fg);
+}
+#rs-home .cap img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+#rs-home .cap .art b {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	bottom: 12px;
+	font-weight: 600;
+}
+#rs-home .cap .art img:not(.gone) + b {
+	display: none;
+}
+#rs-home img.gone {
+	visibility: hidden;
+}
+#rs-home .cap .meta {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+#rs-foot {
+	position: fixed;
+	z-index: 90;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: var(--rs-foot);
+	display: flex;
+	align-items: center;
+	gap: 24px;
+	padding: 0 16px;
+	border-top: 1px solid var(--rs-line);
+	background: var(--rs-bg);
+	color: var(--rs-t2);
+	font: 400 12px/20px var(--rs-mono);
+	white-space: nowrap;
+}
+#rs-foot button {
+	height: 100%;
+	display: flex;
+	align-items: center;
+	gap: 24px;
+}
+#rs-foot button:hover {
+	color: var(--rs-fg);
+}
+#rs-foot .dl {
+	min-width: 0;
+	overflow: hidden;
+}
+#rs-foot .dl b {
+	color: var(--rs-text);
+	font-weight: 400;
+}
+#rs-foot .rs-bar {
+	width: 120px;
+	height: 8px;
+	background: repeating-linear-gradient(90deg, var(--rs-bg) 0 2px, transparent 2px 6px), linear-gradient(90deg, var(--rs-text) var(--p), var(--rs-box) var(--p));
+}
+#rs-foot .bad {
+	color: #e0a458;
+}
+#rs-foot .push {
+	margin-left: auto;
+}
+#rs-foot .bg {
+	color: var(--rs-text);
+}

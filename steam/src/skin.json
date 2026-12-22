@@ -1,0 +1,27 @@
+{
+	"name": "Monochrome Rice",
+	"author": "orioshavfx",
+	"description": "Steam as part of the monochrome rice: framed blocks like btop, one line of tabs, a status line. Two backgrounds, black and gray.",
+	"version": "0.3.0",
+	"tags": ["Dark", "Minimal", "macOS"],
+	"Patches": [
+		{ "MatchRegexString": ".*", "TargetCss": "base.css", "TargetJs": "recolor.js" },
+		{ "MatchRegexString": "^Steam$", "TargetCss": "main.css", "TargetJs": "main.js" },
+		{ "MatchRegexString": "https:\\/\\/(store\\.steampowered\\.com|steamcommunity\\.com|help\\.steampowered\\.com|checkout\\.steampowered\\.com)\\/.*", "TargetCss": "web.css" }
+	],
+	"Conditions": {
+		"Background": {
+			"description": "Background of every window. Also the bg switch at the right end of the status line.",
+			"default": "black",
+			"values": {
+				"black": {},
+				"gray": { "TargetCss": { "affects": [".*"], "src": "gray.css" } }
+			}
+		},
+		"Game list": {
+			"description": "Rice: the theme's list, by installed and not installed. Steam: Steam's own list with collections and filters. Reload Steam's interface after changing it.",
+			"default": "Rice",
+			"values": { "Rice": {}, "Steam": {} }
+		}
+	}
+}

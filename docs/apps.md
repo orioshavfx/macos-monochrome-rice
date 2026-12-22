@@ -1,0 +1,45 @@
+# Rice Settings, wallpicker and Neovim
+
+[Back to the README](../README.md)
+
+## Rice Settings
+
+The app opens on Overview; the window is 60% of the screen wide and 70% high. Pages:
+
+- **Overview**: the build (version, commit, build time, macOS), which parts are installed in `~/bin`, and **Updates**. When the app opens it checks GitHub for new commits of the checkout you installed from. If there are any, **Update** opens kitty running `./install.sh --update` there (pull, rebuild what changed, open the app again) and closes the app.
+- **Keybinds**: a cheatsheet of every bind in `cberryrc` (windows, desktops, apps) and the mouse actions. Also opens with Cmd+Opt+/ on the desktop.
+- **Terminal**: kitty font, opacity, background colour, title bar (system, background, any colour, or hidden), cursor and colours (every change reloads the open kitty windows); fish aliases: rename, delete (Delete) and add.
+- **WM (Cranberry)**: gaps, padding, split ratio, border, the mouse keys and the split-on-drop direction; on the **Keys** tab every bind: type or record a new combo, **Edit** its command, **Delete** it, or add a new bind (combo + any `cberry` or shell command). Keys: letters, digits, named keys (return, tab, space, arrows, f1-f20, ...) and any other key by its code, e.g. `0x2c` for `/`. Each change runs `cberry reload`.
+- **Wallpaper**, **sysviz**, **fastfetch**, **App**.
+
+`rice-settings --page NAME` (or `open -n ~/Applications/rice-settings.app --args --page NAME`) opens a page: `overview`, `keybinds`, `terminal`, `wm`, `wallpaper`, `sysviz`, `fastfetch`, `app`; a running app switches to it.
+
+```sh
+setup           # opens ~/Applications/rice-settings.app, builds it first if missing
+setup --build   # rebuilds it from ~/bin/rice-settings and opens it
+```
+
+Or build it by hand: `sh ~/bin/rice-settings/build.sh`.
+
+## Wallpaper picker
+
+![wallpicker: a carousel of wallpapers in greys, with the current one centred](img/wallpicker.png)
+
+Opt+W opens **wallpicker**, a separate full-screen carousel. It starts on the wallpaper that is set now, shows the previous and next pictures on either side, and labels each one with its filename. The source lives in its own repository, [orioshavfx/Wallpicker](https://github.com/orioshavfx/Wallpicker), and can be built on its own too.
+
+- Each theme has its own folder: this rice uses `~/Pictures/Wallpapers/monochrome` (the installer creates it and sets it in `~/.config/wallpicker/config.toml`). Pictures in the repo's `wallpapers/` folder are copied there on install; pictures already there are never overwritten. The folder and the carousel accent colour can be changed on the Wallpaper page of Rice Settings.
+- Left and Right move through the carousel. Return sets the picture on every display and every Space. Escape closes without changing anything.
+- Return writes the picture into macOS's wallpaper store (`~/Library/Application Support/com.apple.wallpaper/Store/Index.plist`) and restarts WallpaperAgent. Before each change the store is copied to `~/.local/state/monochrome-macos-rice/wallpaper-backup`, so the original can be copied back by hand.
+- If macOS refuses the write, allow `wallpicker` under Privacy & Security > Full Disk Access.
+
+## Neovim
+
+`nvim` starts LazyVim with the config from `configs/nvim` (installed to `~/.config/nvim`):
+
+- colour scheme [lackluster](https://github.com/slugbyte/lackluster.nvim): the interface in the greys of kitty's Monochrome theme, code in soft low-saturation syntax colours (strings sage, keywords lavender, types teal, functions steel blue). For greys only, set `vim.g.rice_color_syntax = false` in `lua/config/options.lua`;
+- no background of its own (`lua/config/autocmds.lua` keeps it empty): nvim draws on kitty's translucent background edge to edge, so no frame of a different colour shows around it;
+- `lua/config/options.lua`: relative line numbers, no wrap, 8 lines of scroll margin;
+- `lua/config/keymaps.lua`: `jk` leaves insert mode, `Space w` saves. Every other key is LazyVim's (`Space` opens the menu of them);
+- add plugins as files in `~/.config/nvim/lua/plugins/`, or LazyVim extras with `:LazyExtras`.
+
+`EDITOR` is set to `nvim` in fish. The installer fetches the plugins; `:Lazy` updates them.
