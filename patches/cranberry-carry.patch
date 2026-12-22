@@ -1,0 +1,113 @@
+diff --git a/src/platform/macos/desktop.rs b/src/platform/macos/desktop.rs
+index d6ca0b5..f586c54 100644
+--- a/src/platform/macos/desktop.rs
++++ b/src/platform/macos/desktop.rs
+@@ -11,6 +11,8 @@ use std::ptr;
+ use std::thread::sleep;
+ use std::time::{Duration, Instant};
+ 
++use log::debug;
++
+ use super::ffi::*;
+ use super::{Cf, bool_value, cfstring, i64_value, string_value};
+ use crate::bsp::WinId;
+@@ -26,6 +28,7 @@ unsafe extern "C" {
+     ) -> CFTypeRef;
+     fn CGEventCreateKeyboardEvent(source: *const c_void, keycode: u16, down: bool) -> CFTypeRef;
+     fn CGEventSetFlags(event: CFTypeRef, flags: u64);
++    fn CGEventSetIntegerValueField(event: CFTypeRef, field: u32, value: i64);
+     fn CGEventPost(tap: u32, event: CFTypeRef);
+ }
+ 
+@@ -56,7 +59,15 @@ const KEYS_UP: Duration = Duration::from_millis(500);
+ /// already lists the window on the new Space.
+ const SWITCH_LEAST: Duration = Duration::from_millis(250);
+ /// The most a switch is given before the window is let go.
+-const SWITCH_MOST: Duration = Duration::from_millis(600);
++const SWITCH_MOST: Duration = Duration::from_millis(1200);
++/// How far, in points, a held window is dragged before the switch, in steps.
++/// Newer macOS (27.3) lets go of a window that only moved a point: it has to
++/// be dragged for real before the Space switch takes it along.
++const DRAG_STEPS: u32 = 8;
++const DRAG_STEP: f64 = 3.0;
++/// While the Spaces slide, the held window gets a drag event this often, so
++/// macOS keeps it in the hand.
++const KEEP_DRAGGING: Duration = Duration::from_millis(40);
+ 
+ /// Desktop n's shortcut has this id in `com.apple.symbolichotkeys`.
+ const FIRST_DESKTOP_HOTKEY: usize = 117;
+@@ -110,6 +121,9 @@ fn post_key(keycode: u16, flags: u64) {
+         unsafe {
+             if let Some(e) = Cf::owned(CGEventCreateKeyboardEvent(ptr::null(), keycode, down)) {
+                 CGEventSetFlags(e.ptr(), flags);
++                // When the Space shortcut is also a bind (alt - 2 : cberry space 2), the
++                // shortcut tap must not take this press: it is for macOS.
++                CGEventSetIntegerValueField(e.ptr(), super::tap::SOURCE_DATA_FIELD, super::tap::OWN_KEY);
+                 CGEventPost(HID_EVENT_TAP, e.ptr());
+             }
+         }
+@@ -213,17 +227,27 @@ pub fn carry(
+ 
+     post_mouse(MOUSE_MOVED, x, y);
+     post_mouse(LEFT_MOUSE_DOWN, x, y);
+-    sleep(Duration::from_millis(60));
+-    post_mouse(LEFT_MOUSE_DRAGGED, x + 1.0, y);
+-    sleep(Duration::from_millis(60));
++    sleep(Duration::from_millis(80));
++    // Drag it a few points in small steps, as a hand would, so macOS takes it
++    // as a window being dragged and not as a click.
++    let mut held_x = x;
++    for _ in 0..DRAG_STEPS {
++        held_x += DRAG_STEP;
++        post_mouse(LEFT_MOUSE_DRAGGED, held_x, y);
++        sleep(Duration::from_millis(16));
++    }
++    sleep(Duration::from_millis(80));
++    debug!("holding window {wid} at ({held_x}, {y}); switching to Space {n}");
+     post_key(keycode, flags);
+-    // The switch animation, with the window held.
++    // The switch animation, with the window held and kept moving a little.
+     let switched = Instant::now();
+-    sleep(SWITCH_LEAST);
+-    while !moved() && switched.elapsed() < SWITCH_MOST {
+-        sleep(Duration::from_millis(25));
++    let mut nudge = 1.0;
++    while switched.elapsed() < SWITCH_LEAST || (!moved() && switched.elapsed() < SWITCH_MOST) {
++        sleep(KEEP_DRAGGING);
++        nudge = -nudge;
++        post_mouse(LEFT_MOUSE_DRAGGED, held_x + nudge, y);
+     }
+-    post_mouse(LEFT_MOUSE_UP, x + 1.0, y);
++    post_mouse(LEFT_MOUSE_UP, held_x, y);
+     if let Some(p) = back {
+         unsafe {
+             CGWarpMouseCursorPosition(p);
+diff --git a/src/platform/macos/hotkeys.rs b/src/platform/macos/hotkeys.rs
+index be72d25..3d66478 100644
+--- a/src/platform/macos/hotkeys.rs
++++ b/src/platform/macos/hotkeys.rs
+@@ -426,6 +426,10 @@ unsafe extern "C" fn callback(
+         KEY_DOWN => {}
+         _ => return event,
+     }
++    // A Space shortcut cberry posted itself goes on to macOS.
++    if unsafe { CGEventGetIntegerValueField(event, super::tap::SOURCE_DATA_FIELD) } == super::tap::OWN_KEY {
++        return event;
++    }
+     let (code, flags) = unsafe {
+         (
+             CGEventGetIntegerValueField(event, KEYCODE_FIELD) as u16,
+diff --git a/src/platform/macos/tap.rs b/src/platform/macos/tap.rs
+index 5fe5ce8..e7c518e 100644
+--- a/src/platform/macos/tap.rs
++++ b/src/platform/macos/tap.rs
+@@ -59,6 +59,9 @@ const TAP_OPTION_LISTEN_ONLY: u32 = 1;
+ /// `kCGEventSourceUserData`, marking the swipes cberry makes itself.
+ pub const SOURCE_DATA_FIELD: u32 = 42;
+ pub const OWN_SWIPE: i64 = 0x6362;
++/// Marks the Space shortcut cberry posts itself (desktop::switch, carry), so its own
++/// shortcut tap lets it through to macOS instead of reading it as a bind.
++pub const OWN_KEY: i64 = 0x636b;
+ 
+ /// `NSEventTypeGesture` and the Dock's own: how trackpad swipes arrive.
+ const GESTURE: u32 = 29;

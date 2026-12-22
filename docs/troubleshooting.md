@@ -11,6 +11,19 @@ macOS 27.3 no longer lets cberry move windows between desktops, and the rice dep
 
 Still working: tiling, focus, resize and swap binds, switching desktops with Opt+1…6 and with trackpad swipes, the wallpicker, sysviz, musicplayer and Rice Settings.
 
+### The experimental patch
+
+`patches/cranberry-carry.patch` tries to bring moving windows between desktops back: cberry drags the window for real and holds it longer while the desktops switch. It is not a confirmed fix. In testing on 27.3 it did not bring the binds back reliably, so it is off unless you choose it:
+
+```sh
+./install.sh --carry-patch      # build cberry with it
+./install.sh --no-carry-patch   # build cberry without it (the default)
+```
+
+On macOS 27.3 and newer the installer asks once. The choice is kept for later runs and updates. Changing it rebuilds cberry, so its Accessibility permission has to be granted again.
+
+### Accessibility
+
 macOS 27.3 also split the Accessibility permission: add `~/bin/cberry` under Privacy & Security > **System & App Protection Override** as well as **Accessibility** (again after every rebuild). Everything works on macOS 27.2.x.
 
 ## kitty

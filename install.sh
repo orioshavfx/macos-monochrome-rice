@@ -1,32 +1,39 @@
 #!/usr/bin/env bash
 # monochrome-macos-rice installer.
-# Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam]
+# Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam] [--carry-patch | --no-carry-patch]
 #   --update   git pull --ff-only this checkout first, list the new commits, then install
 #   --rebuild  ignore the build stamps and rebuild every component
 #   --no-steam leave Steam alone from now on (no Millennium, theme or NotProton); --steam undoes it
+#   --carry-patch  build cberry with the experimental patch for macOS 27.3; --no-carry-patch undoes it
 # Safe to run again: unchanged files and components are skipped, changed files
 # are backed up as <file>.bak-<timestamp> before they are replaced.
 set -Eeuo pipefail
 
 usage() {
     cat <<'EOF'
-Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam]
+Usage: ./install.sh [--update] [--rebuild] [--steam | --no-steam] [--carry-patch | --no-carry-patch]
   --update    git pull --ff-only this checkout, list the new commits, then install
   --rebuild   ignore the build stamps and rebuild every component
   --no-steam  leave Steam alone, now and in later runs (no Millennium, theme or NotProton)
   --steam     undo --no-steam
+  --carry-patch     build cberry with patches/cranberry-carry.patch, now and in later runs:
+                    an experimental try at moving windows between desktops on macOS 27.3
+  --no-carry-patch  build cberry without it (the default)
   -h, --help  show this help
 EOF
 }
 UPDATE=0
 REBUILD=0
 STEAM_CHOICE=""
+CARRY_CHOICE=""
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --update)  UPDATE=1 ;;
         --rebuild) REBUILD=1 ;;
         --steam)   STEAM_CHOICE=yes ;;
         --no-steam) STEAM_CHOICE=no ;;
+        --carry-patch)    CARRY_CHOICE=yes ;;
+        --no-carry-patch) CARRY_CHOICE=no ;;
         -h|--help) usage; exit 0 ;;
         *) printf 'unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -48,6 +55,13 @@ case "$STEAM_CHOICE" in
     yes) rm -f "$NO_STEAM" ;;
     no)  mkdir -p "$STATE_DIR" && touch "$NO_STEAM" ;;
 esac
+# Holds yes or no once chosen: whether cberry gets patches/cranberry-carry.patch. Kept the same way.
+CARRY_FILE="$STATE_DIR/carry-patch"
+if [ -n "$CARRY_CHOICE" ]; then
+    mkdir -p "$STATE_DIR" && printf '%s\n' "$CARRY_CHOICE" >"$CARRY_FILE"
+elif [ -f "$CARRY_FILE" ]; then
+    CARRY_CHOICE="$(cat "$CARRY_FILE")"
+fi
 # One <name>.stamp per built component: the inputs of its last successful build.
 BUILD_STAMP_DIR="$STATE_DIR/build"
 START_TIME="$(date +%s)"
@@ -324,6 +338,21 @@ if [ "$mac_major" -lt 14 ] || { [ "$mac_major" -eq 14 ] && [ "$mac_minor" -lt 2 
     SYSVIZ_SUPPORTED=0
     warn "sysviz needs macOS 14.2 or newer (Core Audio process tap); it will be skipped."
 fi
+# macOS 27.3 and newer: ask once about the experimental cberry patch. No terminal, no question: without it.
+if [ -z "$CARRY_CHOICE" ] && [ -t 0 ] && [ -t 1 ] \
+    && { [ "$mac_major" -gt 27 ] || { [ "$mac_major" -eq 27 ] && [ "$mac_minor" -ge 3 ]; }; }; then
+    info "macOS 27.3 stops cberry from moving windows between desktops. There is an experimental"
+    info "patch for that; it did not fix it reliably in testing. Everything else works without it."
+    printf '    Build cberry with the patch? [y/N] '
+    read -r reply || reply=""
+    case "$reply" in
+        [Yy]*) CARRY_CHOICE=yes ;;
+        *)     CARRY_CHOICE=no ;;
+    esac
+    run "saving the choice" mkdir -p "$STATE_DIR"
+    printf '%s\n' "$CARRY_CHOICE" >"$CARRY_FILE" || die "writing $CARRY_FILE failed"
+    info "saved: change it with ./install.sh --carry-patch or --no-carry-patch"
+fi
 
 # ---------------------------------------------------------------------------
 step "Xcode Command Line Tools"
@@ -399,7 +428,12 @@ fi
 
 # ---------------------------------------------------------------------------
 step "Building cberry (cranberry window manager, patched for non-Latin layouts)"
-cberry_patches="$(patch_hash cranberry-latin-layout.patch cranberry-split-by-size.patch cranberry-insert-axis.patch)" \
+CBERRY_PATCHES=(cranberry-latin-layout.patch cranberry-split-by-size.patch cranberry-insert-axis.patch)
+if [ "$CARRY_CHOICE" = yes ]; then
+    CBERRY_PATCHES+=(cranberry-carry.patch)
+    info "with the experimental patch for macOS 27.3 (--no-carry-patch leaves it out)"
+fi
+cberry_patches="$(patch_hash "${CBERRY_PATCHES[@]}")" \
     || die "hashing patches/cranberry-*.patch failed"
 cberry_key="rev=$CRANBERRY_REV patches=sha256:$cberry_patches"
 if stamp_current cberry "$cberry_key" "$BIN_DIR/cberry"; then
@@ -410,9 +444,9 @@ else
     need cargo "it should have been installed by brew bundle (rust)."
     src="$WORK/cranberry"
     fetch_source "cranberry" "https://github.com/emreekici3/cranberry/archive/$CRANBERRY_REV.tar.gz" "$CRANBERRY_URL" "$CRANBERRY_REV" "$src" || exit 1
-    run "applying patches/cranberry-latin-layout.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-latin-layout.patch"
-    run "applying patches/cranberry-split-by-size.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-split-by-size.patch"
-    run "applying patches/cranberry-insert-axis.patch" git -C "$src" apply "$REPO_DIR/patches/cranberry-insert-axis.patch"
+    for p in "${CBERRY_PATCHES[@]}"; do
+        run "applying patches/$p" git -C "$src" apply "$REPO_DIR/patches/$p"
+    done
     run_long "cargo build of cberry" cargo build --release --manifest-path "$src/Cargo.toml" || exit 1
     # Signed before install_binary, so an identical build compares equal to the
     # installed file and is left alone instead of being re-signed in place.

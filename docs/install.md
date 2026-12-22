@@ -10,7 +10,7 @@
 | Homebrew (if missing, official installer from brew.sh) | `/opt/homebrew` |
 | Brewfile: fish, fastfetch, cmatrix, bat, fd, lsd, btop, tty-clock, neovim, tree-sitter-cli, lazygit, fzf, ripgrep, zoxide, mole, go, rust; casks kitty, zotero, font-hasklug-nerd-font | Homebrew |
 | fisher (fetched from GitHub) and the plugins in `configs/fish/fish_plugins` | `~/.config/fish` |
-| `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` + `patches/cranberry-insert-axis.patch` | `~/bin/cberry` |
+| `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` + `patches/cranberry-insert-axis.patch`; with `--carry-patch` also the experimental `patches/cranberry-carry.patch`, see [macOS 27.3](troubleshooting.md#the-experimental-patch) | `~/bin/cberry` |
 | `musicplayer`, built from AppleMusicTUI `eb796cc` + `patches/applemusictui.patch` | `~/bin/musicplayer` |
 | `sysviz`, built from sysviz `v0.2.0` | `~/bin/sysviz` |
 | `configs/btop` (a grey btop theme, `themes/monochrome.theme`) and `configs/wallpicker` | `~/.config/btop`, `~/.config/wallpicker` |

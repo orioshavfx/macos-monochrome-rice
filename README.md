@@ -27,7 +27,7 @@ Then:
 
 [Installing](docs/install.md) has the remaining steps, the full list of what goes where, and how to uninstall.
 
-> **macOS 27.3 breaks parts of cberry.** Binds that move a window to another desktop only switch desktops, and the scratchpad opens as a normal window. Tiling, focus and switching desktops still work. Details: [macOS 27.3 limitations](docs/troubleshooting.md#macos-273-limitations).
+> **macOS 27.3 breaks parts of cberry.** Binds that move a window to another desktop only switch desktops, and the scratchpad opens as a normal window. Tiling, focus and switching desktops still work. An experimental patch for this is optional: the installer asks, or use `--carry-patch` / `--no-carry-patch`. Details: [macOS 27.3 limitations](docs/troubleshooting.md#macos-273-limitations).
 
 ## What's in it
 
