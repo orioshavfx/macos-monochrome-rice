@@ -33,15 +33,24 @@ macOS only. sysviz needs macOS 14.2 or newer.
 | Opt + U | open Rice Settings |
 | Cmd + Opt + / | keybind cheatsheet (the Keybinds page of Rice Settings); on the desktop only |
 | Opt + 1…6 | go to desktop 1…6 |
-| Shift + Opt + 1…6 | send the focused window to desktop 1…6 |
-| Ctrl + Opt + 1…6 | send the focused window there and go with it |
-| Cmd + Shift + L / H | send the focused window to the next / previous desktop |
+| Shift + Opt + 1…6 | send the focused window to desktop 1…6 (broken on macOS 27.3, see [limitations](#macos-273-limitations)) |
+| Ctrl + Opt + 1…6 | send the focused window there and go with it (broken on macOS 27.3) |
+| Cmd + Shift + L / H | send the focused window to the next / previous desktop (broken on macOS 27.3) |
 | Shift + drag a window by its title bar onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
 | Opt + W | wallpaper picker: a full-screen carousel of `~/Pictures/Wallpapers/monochrome`. Left/Right to move, Return sets the picture on every display and Space, Escape closes. On the desktop only |
 
 "On the desktop only": the bind works while the desktop has focus (click an empty part of it). Inside an app the key press goes to the app as usual. `~/bin/on-desktop` does the check; put it in front of any bind command to get the same behaviour.
 
 All shortcuts are listed on the **Keybinds** page of Rice Settings, read from `cberryrc` each time it opens.
+
+## macOS 27.3 limitations
+
+macOS 27.3 no longer lets cberry move windows between desktops, and the rice depends on that in a few places. Until Apple changes this, these are known gaps:
+
+- **Moving windows between desktops.** Shift+Opt+1…6, Ctrl+Opt+1…6 and Cmd+Shift+H/L switch desktops but do not move the focused window. To move a window, drag it onto another desktop in Mission Control.
+- **Scratchpad.** Opt+T opens Finder as an ordinary window. It does not float or hide. To keep Finder on every desktop, right-click Finder in the Dock, then choose Options > Assign To > All Desktops.
+
+Still working: tiling, focus, resize and swap binds, switching desktops with Opt+1…6 and with trackpad swipes, the wallpicker, sysviz, musicplayer and Rice Settings.
 
 ## Install
 
