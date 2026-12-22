@@ -27,7 +27,18 @@ Then:
 
 [Installing](docs/install.md) has the remaining steps, the full list of what goes where, and how to uninstall.
 
-> **macOS 27.3 breaks parts of cberry.** Binds that move a window to another desktop only switch desktops, and the scratchpad opens as a normal window. Tiling, focus and switching desktops still work. An experimental patch for this is optional: the installer asks, or use `--carry-patch` / `--no-carry-patch`. Details: [macOS 27.3 limitations](docs/troubleshooting.md#macos-273-limitations).
+> **macOS 27.3 breaks parts of cberry.** Binds that move a window to another desktop only switch desktops, and the scratchpad opens as a normal window. Tiling, focus and switching desktops still work. Details: [macOS 27.3 limitations](docs/troubleshooting.md#macos-273-limitations).
+
+### On macOS 27.3: with or without the patch
+
+There is an optional cberry patch that tries to bring moving windows between desktops back. It is **experimental**: a confirmed fix does not exist yet, so cberry is built without it unless you choose it. The installer asks once on macOS 27.3 and newer, or choose yourself:
+
+```sh
+./install.sh --carry-patch      # cberry with the patch
+./install.sh --no-carry-patch   # cberry without it (the default)
+```
+
+The choice is kept for later runs and updates. Changing it rebuilds cberry, so give it the Accessibility permission again afterwards. [More about the patch](docs/troubleshooting.md#the-experimental-patch).
 
 ## What's in it
 
@@ -60,7 +71,7 @@ The installer sets it up when Steam is installed and closed: [Millennium](https:
 | Opt + U | open Rice Settings |
 | Cmd + Opt + / | keybind cheatsheet (the Keybinds page of Rice Settings); on the desktop only |
 | Opt + 1…6 | go to desktop 1…6 |
-| Shift + Opt + 1…6 | send the focused window to desktop 1…6 (broken on macOS 27.3, see [limitations](docs/troubleshooting.md#macos-273-limitations)) |
+| Shift + Opt + 1…6 | send the focused window to desktop 1…6 (broken on macOS 27.3, see [the optional patch](#on-macos-273-with-or-without-the-patch)) |
 | Ctrl + Opt + 1…6 | send the focused window there and go with it (broken on macOS 27.3) |
 | Cmd + Shift + L / H | send the focused window to the next / previous desktop (broken on macOS 27.3) |
 | Shift + drag a window by its title bar onto another | split that window in two, top and bottom (`mouse_insert_split`, changeable in Rice Settings > WM) |
