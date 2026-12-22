@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-![Steam's library in the greys of the rice: game list, last played game, friends and recent games in frames](img/steam.png)
+![Steam's library in the theme of the rice, split diagonally: the black background on the left, the grey one on the right](img/steam.png)
 
 The installer sets this up when Steam is installed, has been opened once and is not running. Without Steam it does nothing. To leave Steam alone, run `./install.sh --no-steam`; later runs and updates keep that choice, and `--steam` undoes it.
 

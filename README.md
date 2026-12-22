@@ -4,6 +4,12 @@ A monochrome macOS setup: black, white and greys only. A tiling window manager, 
 
 ![btop, fastfetch and Claude Code in greys](docs/img/overview.png)
 
+![Apple Music in the terminal, cmatrix, sysviz and tty-clock](docs/img/music-and-cmatrix.png)
+
+![wallpicker: a carousel of wallpapers in greys, with the current one centred](docs/img/wallpicker.png)
+
+![Steam's library in the theme of the rice, split diagonally: the black background on the left, the grey one on the right](docs/img/steam.png)
+
 ## Install
 
 ```sh
@@ -39,13 +45,7 @@ Then:
 
 macOS only. sysviz needs macOS 14.2 or newer.
 
-![Apple Music in the terminal, cmatrix, sysviz and tty-clock](docs/img/music-and-cmatrix.png)
-
-![wallpicker: a carousel of wallpapers in greys, with the current one centred](docs/img/wallpicker.png)
-
 ## Steam
-
-![Steam's library in the greys of the rice: game list, last played game, friends and recent games in frames](docs/img/steam.png)
 
 A theme made for this rice: framed blocks, monospace labels, covers in full colour. It covers the library, store and community, and switches between a black and a grey background with `bg:` in the bottom right corner. A game's library page shows its [ProtonDB](https://www.protondb.com) rating.
 
