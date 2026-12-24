@@ -45,7 +45,7 @@ The choice is kept for later runs and updates. Changing it rebuilds cberry, so g
 | | |
 | --- | --- |
 | **[cberry](https://github.com/emreekici3/cranberry)** | tiling window manager, patched so binds also work in a non-Latin layout (e.g. Russian) |
-| **kitty** + **fish** | translucent grey terminal in Hasklug Nerd Font; fastfetch on start, short aliases (`ls` = lsd, `cat` = bat, `grep` = rg) |
+| **kitty** + **fish** | translucent grey terminal in Hasklug Nerd Font; fastfetch on start, short aliases (`ls` = lsd, `cat` = bat, `grep` = rg, `o` = open this folder in Finder) |
 | **Rice Settings** | a small native app to change all of this: Opt+U or `setup` ([more](docs/apps.md#rice-settings)) |
 | **wallpicker** | full-screen wallpaper carousel: Opt+W on the desktop ([more](docs/apps.md#wallpaper-picker)) |
 | **Neovim** | [LazyVim](https://www.lazyvim.org) with a grey colour scheme ([more](docs/apps.md#neovim)) |
@@ -88,7 +88,8 @@ Small fish functions for video work, in `configs/fish/functions`:
 | Command | What it does |
 | --- | --- |
 | `chk FILE...` | show the codec, profile and size of each video |
-| `fit FILE [MB]` | compress a video to fit a size (20 MB if not given): H.264, two passes, saved next to it as `FILE_20mb.mp4` |
+| `fit FILE [MB]` | compress a video to fit a size (20 MB if not given): H.264, two passes, saved next to it as `FILE_20mb.mp4` and copied to the clipboard, ready to paste into a chat |
+| `copyf FILE` | copy a file to the clipboard, like Cmd + C in Finder |
 | `toprores FILE...` | convert videos to ProRes 422 HQ with all readable audio tracks, saved as `FILE_prores.mov` |
 | `newproj ae\|td "NAME"` | make a project folder for After Effects or TouchDesigner in `~/Documents/Projects`, with `footage` inside, and open it |
 

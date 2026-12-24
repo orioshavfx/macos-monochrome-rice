@@ -10,14 +10,16 @@ fish_add_path -g $HOME/bin
 zoxide init fish --cmd cd | source
 set -gx EDITOR nvim
 if status is-interactive
-clear
-fastfetch
-alias cleanup='clear; mole'
-alias cat='bat'
-alias ls='lsd'
-alias info='fastfetch'
-alias am='musicplayer'
-alias q='exit'
-alias c='fish'
-alias grep='rg'
+    clear
+    fastfetch
+    alias cleanup='clear; mole'
+    alias cat='bat'
+    alias ls='lsd'
+    alias info='fastfetch'
+    alias am='musicplayer'
+    alias q='exit'
+    alias c='fish'
+    alias grep='rg'
+    alias o='open .'
 end
+

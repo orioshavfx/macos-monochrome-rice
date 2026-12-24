@@ -5,7 +5,7 @@ function fit --description 'сжать видео под размер: fit фа�
     set -l base (path change-extension '' $f)
     set -l out "$base"_"$mb"mb.mp4
     if test -e $out
-        echo "уже есть: $out"
+        echo "уже есть: $out (в буфер: copyf '$out')"
         return 1
     end
     set -l dur (ffprobe -v error -show_entries format=duration -of csv=p=0 $f)
@@ -23,5 +23,6 @@ function fit --description 'сжать видео под размер: fit фа�
     and ffmpeg -n $v -pass 2 -c:a aac -b:a 128k -movflags +faststart $out
     set -l rc $status
     rm -rf $tmp
+    test $rc -eq 0; and copyf $out   # сразу в буфер: Cmd+V в Telegram
     return $rc
 end
