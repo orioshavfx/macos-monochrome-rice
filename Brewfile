@@ -13,6 +13,8 @@ brew "lazygit"
 brew "fzf"
 brew "ripgrep"
 brew "zoxide"
+# ffmpeg and ffprobe for the fish functions chk, fit and toprores.
+brew "ffmpeg"
 brew "mole"
 brew "go"
 brew "rust"

@@ -81,6 +81,19 @@ The installer sets it up when Steam is installed and closed: [Millennium](https:
 
 All shortcuts are listed on the **Keybinds** page of Rice Settings, read from `cberryrc` each time it opens.
 
+## Terminal commands
+
+Small fish functions for video work, in `configs/fish/functions`:
+
+| Command | What it does |
+| --- | --- |
+| `chk FILE...` | show the codec, profile and size of each video |
+| `fit FILE [MB]` | compress a video to fit a size (20 MB if not given): H.264, two passes, saved next to it as `FILE_20mb.mp4` |
+| `toprores FILE...` | convert videos to ProRes 422 HQ with all readable audio tracks, saved as `FILE_prores.mov` |
+| `newproj ae\|td "NAME"` | make a project folder for After Effects or TouchDesigner in `~/Documents/Projects`, with `footage` inside, and open it |
+
+`setup` opens Rice Settings.
+
 ## More
 
 - [Installing](docs/install.md): what gets installed, manual steps, switching rices, uninstall
