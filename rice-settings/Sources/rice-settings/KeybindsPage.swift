@@ -194,6 +194,7 @@ final class KeybindsPage: NSView {
             "0x1b": ("-", "_"), "0x32": ("`", "~"), "0x2a": ("\\", "|"),
             // paneru's names for them
             "slash": ("/", "?"), "leftbracket": ("[", "{"), "rightbracket": ("]", "}"),
+            "comma": (",", "<"), "period": (".", ">"),
         ]
         var shown = mods
         if let c = codes[key] {

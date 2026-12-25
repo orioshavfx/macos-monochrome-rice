@@ -126,8 +126,8 @@ bind("alt - h", "window focus west")  -- Focus window left
 bind("alt - j", "window focus south")  -- Focus window down
 bind("alt - k", "window focus north")  -- Focus window up
 bind("alt - l", "window focus east")  -- Focus window right
-bind("alt - leftbracket", "window focus first")  -- First window of the strip
-bind("alt - rightbracket", "window focus last")  -- Last window of the strip
+bind("alt - comma", "window focus first")  -- First window of the strip
+bind("alt - period", "window focus last")  -- Last window of the strip
 
 -- Swap
 bind("shift + alt - h", "window swap west")  -- Swap window left

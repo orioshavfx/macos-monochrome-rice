@@ -30,7 +30,7 @@ On its first start paneru asks for permission (Privacy & Security > Device Contr
 The config is `~/.config/paneru/init.lua`. What differs from cberry:
 
 - **Layout.** Windows stand on a strip that scrolls: [swipe with three fingers](#three-finger-swipe). A new window never makes the others smaller.
-- **Opt+[ / ]** jump to the first / last window of the strip, **Shift+Opt+[ / ]** move the active window there.
+- **Opt+, / Opt+.** jump to the first / last window of the strip, **Shift+Opt+[ / ]** move the active window there.
 - **Opt+1…6** go to paneru's own virtual workspaces inside the current macOS desktop, not to macOS desktops. Shift+Opt+1…6 sends a window there and stays, Ctrl+Opt+1…6 goes with it. Swipes with four fingers change macOS desktops. Shift+Opt + scroll up or down goes to the workspace above or below.
 - **Cmd+Opt+H / L** make the active window narrower / wider; its neighbours keep their width and slide along. **Opt+R** switches between half and full width.
 - **Opt+T** shows or hides Finder; its windows float on every virtual workspace.
