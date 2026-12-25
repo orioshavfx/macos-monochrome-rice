@@ -1,4 +1,4 @@
-# Rice Settings, wallpicker and Neovim
+# Rice Settings, paneru, wallpicker and Neovim
 
 [Back to the README](../README.md)
 
@@ -7,9 +7,9 @@
 The app opens on Overview; the window is 60% of the screen wide and 70% high. Pages:
 
 - **Overview**: the build (version, commit, build time, macOS), which parts are installed in `~/bin`, and **Updates**. When the app opens it checks GitHub for new commits of the checkout you installed from. If there are any, **Update** opens kitty running `./install.sh --update` there (pull, rebuild what changed, open the app again) and closes the app.
-- **Keybinds**: a cheatsheet of every bind in `cberryrc` (windows, desktops, apps) and the mouse actions. Also opens with Cmd+Opt+/ on the desktop.
+- **Keybinds**: a cheatsheet of every bind of the window manager in use (`cberryrc` or paneru's `init.lua`) and the mouse actions. Also opens with Cmd+Opt+/ on the desktop.
 - **Terminal**: kitty font, opacity, background colour, title bar (system, background, any colour, or hidden), cursor and colours (every change reloads the open kitty windows); fish aliases: rename, delete (Delete) and add.
-- **WM (Cranberry)**: gaps, padding, split ratio, border, the mouse keys and the split-on-drop direction; on the **Keys** tab every bind: type or record a new combo, **Edit** its command, **Delete** it, or add a new bind (combo + any `cberry` or shell command). Keys: letters, digits, named keys (return, tab, space, arrows, f1-f20, ...) and any other key by its code, e.g. `0x2c` for `/`. Each change runs `cberry reload`.
+- **WM**: the switch between cberry and [paneru](#paneru). With cberry: gaps, padding, split ratio, border, the mouse keys and the split-on-drop direction; on the **Keys** tab every bind: type or record a new combo, **Edit** its command, **Delete** it, or add a new bind (combo + any `cberry` or shell command). Keys: letters, digits, named keys (return, tab, space, arrows, f1-f20, ...) and any other key by its code, e.g. `0x2c` for `/`. Each change runs `cberry reload`. With paneru: its binds and a button that opens its config.
 - **Wallpaper**, **sysviz**, **fastfetch**, **App**.
 
 `rice-settings --page NAME` (or `open -n ~/Applications/rice-settings.app --args --page NAME`) opens a page: `overview`, `keybinds`, `terminal`, `wm`, `wallpaper`, `sysviz`, `fastfetch`, `app`; a running app switches to it.
@@ -20,6 +20,24 @@ setup --build   # rebuilds it from ~/bin/rice-settings and opens it
 ```
 
 Or build it by hand: `sh ~/bin/rice-settings/build.sh`.
+
+## paneru
+
+[paneru](https://github.com/karinushka/paneru) is the second window manager of the rice. Only one runs at a time: switch on the **WM** page of Rice Settings or with `rice-wm cberry` / `rice-wm paneru`. The choice holds after a restart and for later runs of the installer. The other one is only switched off; its program, config and permissions stay. If the new one does not start, the old one comes back.
+
+On its first start paneru asks for permission (Privacy & Security > Device Control and Data Access, Accessibility before macOS 27). After Homebrew updates paneru, remove it from that list and allow it again.
+
+The config is `~/.config/paneru/init.lua`. What differs from cberry:
+
+- **Layout.** Windows stand on a strip that scrolls: Opt + two-finger scroll. A new window never makes the others smaller.
+- **Opt+1…6** go to paneru's own virtual workspaces inside the current macOS desktop, not to macOS desktops. Shift+Opt+1…6 sends a window there and stays, Ctrl+Opt+1…6 goes with it. Trackpad swipes still change macOS desktops.
+- **Cmd+Opt+H / L** move the border between the active window and its neighbour to the left / right. **Opt+R** steps through a third, half, two thirds and full width.
+- **Opt+T** shows or hides Finder; its windows float on every virtual workspace.
+- **Opt+W** and **Cmd+Opt+/** work on an empty virtual workspace or while the desktop has focus.
+- **Opt+O** is an overview of all workspaces, **Ctrl+Opt+Q** quits paneru (`rice-wm paneru` starts it again).
+- Moving and resizing with fn + drag is a cberry feature.
+
+A thin sliver of the windows on hidden workspaces stays visible in the bottom right corner: macOS does not let a window leave the screen completely.
 
 ## Wallpaper picker
 

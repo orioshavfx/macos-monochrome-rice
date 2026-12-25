@@ -47,8 +47,11 @@ final class CberryPage: NSView {
     private var keyMonitor: Any?
     private var recordingIndex: Int?
     private var readError: String?
+    /// The cberry / paneru switch, shown on top of the Layout tab.
+    private let choice: WMSwitch
 
-    init() {
+    init(choice: WMSwitch) {
+        self.choice = choice
         super.init(frame: .zero)
         load()
         build()
@@ -120,6 +123,7 @@ final class CberryPage: NSView {
             PageTab(name: "Layout",
                     subtitle: "~/.config/cranberry/cberryrc (cberry config lines)",
                     sections: [
+                        choice.section,
                         PageKit.section("Spacing",
                                         "Only the value in an existing cberry config line is changed; if there is no line, "
                                             + "the setting is not set and is not appended. After saving, cberry reload is run.",
@@ -142,7 +146,7 @@ final class CberryPage: NSView {
                                         [makeAddBindCard()]),
                     ]),
         ]
-        PageKit.embed(TabbedPageView(title: "WM (Cranberry)", tabs: tabs, status: status, kicker: "Cranberry · cberry"),
+        PageKit.embed(TabbedPageView(title: "WM (cberry)", tabs: tabs, status: status, kicker: "Cranberry · cberry"),
                       in: self)
     }
 
@@ -707,6 +711,8 @@ final class CberryPage: NSView {
                 message = "Saved: \(saved). cberry reload exited with code \(code)\(detail)"
             case .notStarted(let reason):
                 message = "Saved: \(saved). cberry reload could not be started: \(reason)"
+            case .notInUse:
+                message = "Saved: \(saved). cberry uses it once you switch back to it."
             }
             self?.status.stringValue = message
         }

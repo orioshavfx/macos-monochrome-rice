@@ -40,11 +40,23 @@ There is an optional cberry patch that tries to bring moving windows between des
 
 The choice is kept for later runs and updates. Changing it rebuilds cberry, so give it the Accessibility permission again afterwards. [More about the patch](docs/troubleshooting.md#the-experimental-patch).
 
+### cberry or paneru
+
+The rice comes with a second window manager, [paneru](https://github.com/karinushka/paneru). Instead of splitting the screen it puts windows side by side on a strip you scroll through. cberry is the default. Switch in Rice Settings > **WM**, or in a terminal:
+
+```sh
+~/bin/rice-wm paneru
+~/bin/rice-wm cberry
+```
+
+On macOS 27.3 paneru cannot move windows between desktops either, but it has virtual workspaces of its own, and sending a window to one of them works there. What differs: [paneru](docs/apps.md#paneru).
+
 ## What's in it
 
 | | |
 | --- | --- |
 | **[cberry](https://github.com/emreekici3/cranberry)** | tiling window manager, patched so binds also work in a non-Latin layout (e.g. Russian) |
+| **[paneru](https://github.com/karinushka/paneru)** | the other window manager, off until you [switch to it](#cberry-or-paneru) |
 | **kitty** + **fish** | translucent grey terminal in Hasklug Nerd Font; fastfetch on start, short aliases (`ls` = lsd, `cat` = bat, `grep` = rg, `o` = open this folder in Finder) |
 | **Rice Settings** | a small native app to change all of this: Opt+U or `setup` ([more](docs/apps.md#rice-settings)) |
 | **wallpicker** | full-screen wallpaper carousel: Opt+W on the desktop ([more](docs/apps.md#wallpaper-picker)) |
@@ -79,7 +91,7 @@ The installer sets it up when Steam is installed and closed: [Millennium](https:
 
 "On the desktop only": the bind works while the desktop has focus (click an empty part of it). Inside an app the key press goes to the app as usual. `~/bin/on-desktop` does the check; put it in front of any bind command to get the same behaviour.
 
-All shortcuts are listed on the **Keybinds** page of Rice Settings, read from `cberryrc` each time it opens.
+These are the binds with cberry. Most are the same with paneru; the differences are [here](docs/apps.md#paneru). All shortcuts are listed on the **Keybinds** page of Rice Settings, read from the config of the window manager in use each time it opens.
 
 ## Terminal commands
 

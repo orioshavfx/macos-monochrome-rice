@@ -1,18 +1,20 @@
 import AppKit
 
-/// Keybinds: a read-only cheatsheet of every shortcut of the rice, read from cberryrc each time the
-/// page is shown, plus the mouse actions. Opened from the sidebar or with cmd+opt+/ on the desktop
-/// (`rice-settings --page keybinds`). Binds are changed on the Keys tab of the WM page.
+/// Keybinds: a read-only cheatsheet of every shortcut of the rice, read each time the page is shown from
+/// the config of the window manager in use (cberryrc or paneru's init.lua), plus the mouse actions.
+/// Opened from the sidebar or with cmd+opt+/ on the desktop (`rice-settings --page keybinds`).
+/// cberry's binds are changed on the Keys tab of the WM page.
 final class KeybindsPage: NSView {
     private let windowsCard = CardView()
     private let desktopsCard = CardView()
     private let appsCard = CardView()
     private let mouseCard = CardView()
     private let status = NSTextField(wrappingLabelWithString: "")
+    /// The window manager the page was built for.
+    private var shown: WindowManager?
 
     init() {
         super.init(frame: .zero)
-        build()
         reload()
     }
 
@@ -24,47 +26,65 @@ final class KeybindsPage: NSView {
         if window != nil { reload() }
     }
 
-    private func build() {
+    private func build(_ wm: WindowManager) {
+        guard wm != shown else { return }
+        shown = wm
+        subviews.forEach { $0.removeFromSuperview() }
+        let cberry = wm == .cberry
         let tabs = [
             PageTab(name: "Keybinds",
-                    subtitle: "~/.config/cranberry/cberryrc. Change them on WM (Cranberry) > Keys.",
+                    subtitle: cberry ? "~/.config/cranberry/cberryrc. Change them on WM > Keys."
+                        : "~/.config/paneru/init.lua. Change them in that file.",
                     sections: [
                         PageKit.section("Windows", "Focus, move and size tiled windows.", [windowsCard]),
-                        PageKit.section("Desktops", "Spaces, numbered as in Mission Control.", [desktopsCard]),
+                        PageKit.section(cberry ? "Desktops" : "Virtual workspaces",
+                                        cberry ? "Spaces, numbered as in Mission Control."
+                                            : "Rows of windows inside one macOS desktop.", [desktopsCard]),
                         PageKit.section("Apps and tools", "Launchers and the rest.", [appsCard]),
-                        PageKit.section("Mouse", "Set on WM (Cranberry) > Layout > Mouse.", [mouseCard]),
+                        PageKit.section("Mouse", cberry ? "Set on WM > Layout > Mouse." : "Set in init.lua.", [mouseCard]),
                     ]),
         ]
         PageKit.embed(TabbedPageView(title: "Keybinds", tabs: tabs, status: status, kicker: "Cheatsheet"), in: self)
     }
 
     private func reload() {
+        let wm = WindowManager.current
+        build(wm)
         let lines: [String]
         do {
-            lines = try CberryRc.file.readLines()
+            lines = try (wm == .cberry ? CberryRc.file : PaneruConf.file).readLines()
             status.stringValue = ""
         } catch {
-            status.stringValue = "Could not read cberryrc: \(error.localizedDescription)"
+            status.stringValue = "Could not read \(wm == .cberry ? "cberryrc" : "init.lua"): \(error.localizedDescription)"
             lines = []
         }
         var windows: [NSView] = []
         var desktops: [NSView] = []
         var apps: [NSView] = []
-        for bind in CberryRc.bindEntries(in: lines) {
-            let row = Self.bindRow(bind)
-            switch Self.group(of: bind.command) {
+        func add(_ row: NSView, to group: Group) {
+            switch group {
             case .windows: windows.append(row)
             case .desktops: desktops.append(row)
             case .apps: apps.append(row)
             }
         }
-        for other in CberryRc.otherBinds(in: lines) {
-            apps.append(PageKit.settingRow(other, "", [], symbol: "keyboard"))
+        switch wm {
+        case .cberry:
+            for bind in CberryRc.bindEntries(in: lines) { add(Self.bindRow(bind), to: Self.group(of: bind.command)) }
+            for other in CberryRc.otherBinds(in: lines) {
+                apps.append(PageKit.settingRow(other, "", [], symbol: "keyboard"))
+            }
+            mouseCard.setRows(Self.mouseRows(lines))
+        case .paneru:
+            for bind in PaneruConf.binds(in: lines) { add(Self.bindRow(bind), to: Self.group(ofPaneru: bind)) }
+            mouseCard.setRows([
+                Self.mouseRow("Slide the strip", "⌥ + two-finger scroll"),
+                Self.mouseRow("Go to the workspace above or below", "⌥⇧ + scroll up or down"),
+            ])
         }
         windowsCard.setRows(windows.isEmpty ? [PageKit.settingRow("No binds", "", [])] : windows)
         desktopsCard.setRows(desktops.isEmpty ? [PageKit.settingRow("No binds", "", [])] : desktops)
         appsCard.setRows(apps.isEmpty ? [PageKit.settingRow("No binds", "", [])] : apps)
-        mouseCard.setRows(Self.mouseRows(lines))
     }
 
     private enum Group { case windows, desktops, apps }
@@ -82,12 +102,29 @@ final class KeybindsPage: NSView {
         }
     }
 
+    private static func group(ofPaneru bind: PaneruBind) -> Group {
+        if bind.action.hasPrefix("window virtual") || bind.action.hasPrefix("send_step") || bind.action == "overview" {
+            return .desktops
+        }
+        return bind.action.hasPrefix("window ") || bind.action.hasPrefix("move_border") ? .windows : .apps
+    }
+
+    /// The combo in symbols, as the right side of a row.
+    private static func keysLabel(_ keys: String, toolTip: String) -> NSTextField {
+        let label = NSTextField(labelWithString: symbols(keys))
+        label.font = .monospacedSystemFont(ofSize: 15, weight: .medium)
+        label.textColor = .labelColor
+        label.alignment = .right
+        label.toolTip = toolTip
+        return label
+    }
+
+    static func bindRow(_ bind: PaneruBind) -> NSView {
+        return PageKit.settingRow(bind.description, bind.action, [keysLabel(bind.keys, toolTip: bind.keys)])
+    }
+
     private static func bindRow(_ bind: CberryBind) -> NSView {
-        let keys = NSTextField(labelWithString: symbols(bind.keys))
-        keys.font = .monospacedSystemFont(ofSize: 15, weight: .medium)
-        keys.textColor = .labelColor
-        keys.alignment = .right
-        keys.toolTip = bind.combo
+        let keys = keysLabel(bind.keys, toolTip: bind.combo)
         let note = bind.passthrough && bind.command.contains("on-desktop") ? "  (only on the desktop)" : ""
         return PageKit.settingRow(CberryPage.describe(bind.command) + note, bind.command, [keys])
     }
@@ -155,6 +192,7 @@ final class KeybindsPage: NSView {
             "0x2c": ("/", "?"), "0x2b": (",", "<"), "0x2f": (".", ">"), "0x29": (";", ":"),
             "0x27": ("'", "\""), "0x21": ("[", "{"), "0x1e": ("]", "}"), "0x18": ("=", "+"),
             "0x1b": ("-", "_"), "0x32": ("`", "~"), "0x2a": ("\\", "|"),
+            "slash": ("/", "?"),  // paneru's name for it
         ]
         var shown = mods
         if let c = codes[key] {

@@ -21,6 +21,7 @@ final class OverviewPage: NSView {
         ("sysviz", "waveform"),
         ("wallpicker", "photo.on.rectangle"),
         ("on-desktop", "desktopcomputer"),
+        ("rice-wm", "arrow.left.arrow.right"),
     ]
 
     init() {

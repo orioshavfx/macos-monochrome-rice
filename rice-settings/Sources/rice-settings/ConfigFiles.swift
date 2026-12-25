@@ -1065,6 +1065,8 @@ extension CberryRc {
         case done
         case failed(code: Int32, output: String)
         case notStarted(String)
+        /// paneru is the window manager in use, so there is no cberry to reload.
+        case notInUse
     }
 
     /// Runs `cberry reload` off the main thread: ~/bin/cberry if it is there, otherwise through /usr/bin/env.
@@ -1085,6 +1087,10 @@ extension CberryRc {
         process.standardError = pipe
 
         DispatchQueue.global(qos: .userInitiated).async {
+            guard WindowManager.current == .cberry else {
+                DispatchQueue.main.async { completion(.notInUse) }
+                return
+            }
             let result: ReloadResult
             do {
                 try process.run()

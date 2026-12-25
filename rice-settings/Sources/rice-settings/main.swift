@@ -19,7 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ],
         [
             ("Terminal", "kitty, fish, fonts", "terminal"),
-            ("WM (Cranberry)", "Tiling, gaps and binds", "square.grid.2x2"),
+            ("WM", "cberry or paneru, binds", "square.grid.2x2"),
             ("Wallpaper", "Folder and carousel colour", "photo.on.rectangle"),
         ],
         [
@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             OverviewPage(),
             KeybindsPage(),
             TerminalPage(),
-            CberryPage(),
+            WMPage(),
             WallpaperPage(),
             SysvizPage(),
             FastfetchPage(),

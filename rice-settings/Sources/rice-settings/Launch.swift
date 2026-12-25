@@ -5,6 +5,7 @@ import ApplicationServices
 ///
 /// - `--if-desktop COMMAND...`: runs COMMAND with the login shell only while the desktop has focus,
 ///   then exits (used by ~/bin/on-desktop for the opt+w and cmd+opt+/ binds).
+/// - `--toggle-app BUNDLE_ID`: hides the app when it is in front, otherwise shows it (opt+t in paneru).
 /// - `--page NAME`: opens the app on that page. When the app is already running, it is told to show
 ///   the page (a distributed notification) and brought to the front, and this copy exits.
 enum Launch {
@@ -28,6 +29,10 @@ enum Launch {
             }
             exit(0)
         }
+        if args.count == 3, args[1] == "--toggle-app" {
+            toggleApp(args[2])
+            exit(0)
+        }
         if let page = requestedPage {
             let me = ProcessInfo.processInfo.processIdentifier
             let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
@@ -38,6 +43,28 @@ enum Launch {
                 running.activate(options: [])
                 exit(0)
             }
+        }
+    }
+
+    /// Hides the app when it is in front, otherwise shows it (started, or with a new window, if needed).
+    /// Finder is also in front while the desktop has focus; that counts as not in front.
+    private static func toggleApp(_ bundleID: String) {
+        let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first
+        if let app = app, app.isActive, !app.isHidden, !(bundleID == "com.apple.finder" && desktopHasFocus()) {
+            app.hide()
+            // Give the request time to leave before this process exits.
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.1))
+            return
+        }
+        app?.unhide()
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+        process.arguments = ["-b", bundleID]
+        do {
+            try process.run()
+            process.waitUntilExit()
+        } catch {
+            FileHandle.standardError.write("rice-settings: could not open \(bundleID): \(error)\n".data(using: .utf8)!)
         }
     }
 

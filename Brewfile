@@ -15,6 +15,8 @@ brew "ripgrep"
 brew "zoxide"
 # ffmpeg and ffprobe for the fish functions chk, fit and toprores.
 brew "ffmpeg"
+# The other window manager; it runs only when chosen in Rice Settings > WM (or with rice-wm paneru).
+brew "paneru"
 brew "mole"
 brew "go"
 brew "rust"

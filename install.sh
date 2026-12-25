@@ -582,6 +582,7 @@ while IFS= read -r -d '' file; do
         kitty)         target="$HOME/.config/kitty/$rest" ;;
         fish)          target="$HOME/.config/fish/$rest" ;;
         cranberry)     target="$HOME/.config/cranberry/$rest" ;;
+        paneru)        target="$HOME/.config/paneru/$rest" ;;
         fastfetch)     target="$HOME/.config/fastfetch/$rest" ;;
         sysviz)        target="$HOME/.config/sysviz/$rest" ;;
         nvim)          target="$HOME/.config/nvim/$rest" ;;
@@ -750,14 +751,21 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "cberry service"
-# Unload a service that may still point at an older binary, then load ours.
-run "cberry stop" "$BIN_DIR/cberry" stop
-run "cberry install" "$BIN_DIR/cberry" install
-run "cberry start" "$BIN_DIR/cberry" start
-info "cberry doctor says:"
-if ! "$BIN_DIR/cberry" doctor; then
-    warn "cberry doctor lists something to fix (expected until cberry has Accessibility permission)."
+step "Window manager service"
+# cberry, unless paneru was chosen (Rice Settings > WM) or is the one running now.
+WM="$("$BIN_DIR/rice-wm")" || WM=cberry
+if [ "$WM" = paneru ]; then
+    info "paneru is the window manager in use; cberry stays switched off"
+    "$BIN_DIR/rice-wm" paneru || warn "paneru could not be started (see above)."
+else
+    # Unload a service that may still point at an older binary, then load ours.
+    run "cberry stop" "$BIN_DIR/cberry" stop
+    run "cberry install" "$BIN_DIR/cberry" install
+    run "cberry start" "$BIN_DIR/cberry" start
+    info "cberry doctor says:"
+    if ! "$BIN_DIR/cberry" doctor; then
+        warn "cberry doctor lists something to fix (expected until cberry has Accessibility permission)."
+    fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -767,17 +775,24 @@ if [[ -t 1 ]]; then
     printf '\033[H\033[2J\033[3J'
 fi
 step "Done. Still to do by hand"
-# Open Rice Settings now that cberry runs, so its floating rule places the window.
+# Open Rice Settings now that the window manager runs, so its floating rule places the window.
 open "$APP" 2>/dev/null && info "opened $APP" || warn "could not open $APP; open it from ~/Applications"
 info "total time: $(fmt_secs $(( $(date +%s) - START_TIME )))"
-cat <<EOF
-    1. Grant Accessibility to cberry: System Settings > Privacy & Security >
+if [ "$WM" = paneru ]; then
+    WM_NOTES="1. Allow paneru when it asks: System Settings > Privacy & Security > Device Control
+       and Data Access (Accessibility before macOS 27). After Homebrew updated paneru,
+       remove it from that list and allow it again."
+else
+    WM_NOTES="1. Grant Accessibility to cberry: System Settings > Privacy & Security >
        Accessibility, add $BIN_DIR/cberry (press + and Cmd+Shift+G to type the path),
        then run: $BIN_DIR/cberry restart
        If this script rebuilt cberry (a new cberry revision or patch), the binary
-       changed: remove cberry from that list, add it again and restart it.
+       changed: remove cberry from that list, add it again and restart it."
+fi
+cat <<EOF
+    $WM_NOTES
     2. Reassign the macOS "Hide Others" shortcut (Cmd+Opt+H clashes with the
-       cberry resize binds): System Settings > Keyboard > Keyboard Shortcuts >
+       resize binds): System Settings > Keyboard > Keyboard Shortcuts >
        App Shortcuts > All Applications, menu title "Hide Others", Ctrl+Shift+Cmd+H.
     3. Open kitty (a new fish shell).
     4. Press Opt+U, or type \`setup\`, to open Rice Settings.$STEAM_NOTES

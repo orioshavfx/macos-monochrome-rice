@@ -11,6 +11,10 @@ macOS 27.3 no longer lets cberry move windows between desktops, and the rice dep
 
 Still working: tiling, focus, resize and swap binds, switching desktops with Opt+1…6 and with trackpad swipes, the wallpicker, sysviz, musicplayer and Rice Settings.
 
+### paneru instead
+
+[paneru](apps.md#paneru), the other window manager of the rice, hits the same limit with macOS desktops, but sending windows to its own virtual workspaces works on 27.3. Switch in Rice Settings > WM.
+
 ### The experimental patch
 
 `patches/cranberry-carry.patch` tries to bring moving windows between desktops back: cberry drags the window for real and holds it longer while the desktops switch. It is not a confirmed fix. In testing on 27.3 it did not bring the binds back reliably, so it is off unless you choose it:

@@ -108,6 +108,8 @@ final class AppPage: NSView {
                         message = "Saved. cberry reload exited with code \(code)" + (output.isEmpty ? "" : ": \(output)")
                     case .notStarted(let reason):
                         message = "Saved. cberry reload could not be started: \(reason)"
+                    case .notInUse:
+                        message = "Saved. cberry uses it once you switch back to it; paneru has its own rule in init.lua."
                     }
                     self?.status.stringValue = message
                 }
