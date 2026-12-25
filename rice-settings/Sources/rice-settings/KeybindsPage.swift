@@ -106,7 +106,7 @@ final class KeybindsPage: NSView {
         if bind.action.hasPrefix("window virtual") || bind.action.hasPrefix("send_step") || bind.action == "overview" {
             return .desktops
         }
-        return bind.action.hasPrefix("window ") || bind.action.hasPrefix("move_border") ? .windows : .apps
+        return bind.action.hasPrefix("window ") ? .windows : .apps
     }
 
     /// The combo in symbols, as the right side of a row.

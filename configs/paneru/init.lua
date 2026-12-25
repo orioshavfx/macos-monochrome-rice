@@ -97,52 +97,6 @@ local function send_step(step)
   end
 end
 
--- Moves the border between the active window and its neighbour (the one on the right, or on the
--- left when there is none in view) by a share of the screen, as cberry's resize does.
--- dir -1: to the left, 1: to the right, whichever of the two is active. Both widths change and
--- their sum stays, so the strip does not move. A window on its own gets narrower (-1) or wider (1).
-local STEP, MIN_WIDTH = 0.05, 0.15
-local last = {} -- where the pair is heading, for presses faster than the animation
-
-local function move_border(dir)
-  return function(ws)
-    local id = ws:focused()
-    if not id then return end
-    local me = ws:window(id)
-
-    local function neighbour(other)
-      local w = other and ws:window(other)
-      if w and w.visible and not w.floating then return w end
-    end
-    local near = neighbour(ws:east(id))
-    -- The border is the active window's right edge when the neighbour is on the right,
-    -- its left edge when the neighbour is on the left.
-    local change = STEP * dir
-    if not near then
-      near = neighbour(ws:west(id))
-      change = -change
-    end
-
-    if not near or me.floating then
-      paneru.run(dir > 0 and "window step grow" or "window step shrink")
-      return
-    end
-
-    local screen = ws:display_of(id).width
-      - paneru.config.padding.left - paneru.config.padding.right
-    local mine, theirs = me.frame.width / screen, near.frame.width / screen
-    if last.id == id and last.other == near.id and os.time() - last.at <= 1 then
-      mine, theirs = last.mine, last.theirs
-    end
-
-    local sum = mine + theirs
-    if sum <= 2 * MIN_WIDTH then return end
-    local target = math.max(MIN_WIDTH, math.min(sum - MIN_WIDTH, mine + change))
-    last = { id = id, other = near.id, at = os.time(), mine = target, theirs = sum - target }
-    return ws:width(near.id, sum - target):width(id, target)
-  end
-end
-
 -- Focus
 bind("alt - h", "window focus west")  -- Focus window left
 bind("alt - j", "window focus south")  -- Focus window down
@@ -160,9 +114,10 @@ bind("ctrl + alt + shift - h", "window stack")  -- Put window into the column on
 bind("ctrl + alt + shift - l", "window unstack")  -- Take window out of its column
 bind("alt - s", "window tabbeddisplay")  -- Show the column as tabs and back
 
--- Size. J and K change the height, only inside a column with several windows.
-bind("cmd + alt - h", move_border(-1))  -- Move the border between two windows left
-bind("cmd + alt - l", move_border(1))  -- Move the border between two windows right
+-- Size, in steps of window_resize_step. Only the active window changes, the others slide along.
+-- J and K change the height, only inside a column with several windows.
+bind("cmd + alt - h", "window step shrink")  -- Make window narrower
+bind("cmd + alt - l", "window step grow")  -- Make window wider
 bind("cmd + alt - j", "window vertical step grow")  -- Make window taller
 bind("cmd + alt - k", "window vertical step shrink")  -- Make window shorter
 bind("alt - r", "window resize")  -- Half or full width
@@ -201,4 +156,5 @@ bind("alt - t", toggle_app("com.apple.finder"))  -- Show or hide Finder
 bind("alt - u", run("open '" .. SETTINGS .. "'"))  -- Open Rice Settings
 bind("alt - w", on_desktop(HOME .. "/bin/wallpicker"))  -- Open wallpicker (on the desktop)
 bind("cmd + alt - slash", on_desktop("open -n " .. SETTINGS .. " --args --page keybinds"))  -- Keybind cheatsheet (on the desktop)
+bind("alt - return", "restart")  -- Restart paneru
 bind("ctrl + alt - q", "quit")  -- Quit paneru
