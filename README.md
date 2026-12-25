@@ -130,7 +130,7 @@ To update, run `./install.sh --update`, or use Rice Settings > Overview > Update
 - [cranberry](https://github.com/emreekici3/cranberry) by emreekici3, MIT
 - [AppleMusicTUI](https://github.com/sebasreateguib/AppleMusicTUI) by Sebastian Reategui, MIT
 - [sysviz](https://github.com/orioshavfx/sysviz) by orioshavfx, MIT
-- [Millennium](https://github.com/SteamClientHomebrew/Millennium) by Project Millennium; [NotProton](https://github.com/NotProtonNot/NotProton) by NotProtonNot; [protondb-millennium](https://github.com/unicxrn/protondb-millennium) by unicxrn, the idea for the ratings; [Graphite](https://github.com/sluhtie/graphite-steam) by sluhtie, whose source shows how a theme reaches Steam's own data
+- [Millennium](https://github.com/SteamClientHomebrew/Millennium) by Project Millennium; [NotProton](https://github.com/NotProtonNot/NotProton) by NotProtonNot; [protondb-millennium](https://github.com/unicxrn/protondb-millennium) by unicxrn, the idea for the ratings;
 - [fisher](https://github.com/jorgebucaran/fisher) by Jorge Bucaran, MIT
 
 This repo: MIT, see [LICENSE](LICENSE).
