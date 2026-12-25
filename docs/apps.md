@@ -25,13 +25,13 @@ Or build it by hand: `sh ~/bin/rice-settings/build.sh`.
 
 [paneru](https://github.com/karinushka/paneru) is the second window manager of the rice, a scrolling one like [niri](https://github.com/YaLTeR/niri) (cberry is closer to bspwm). Only one runs at a time: switch on the **WM** page of Rice Settings or with `rice-wm cberry` / `rice-wm paneru`. The choice holds after a restart and for later runs of the installer. The other one is only switched off; its program, config and permissions stay. If the new one does not start, the old one comes back.
 
-On its first start paneru asks for permission (Privacy & Security > Device Control and Data Access, Accessibility before macOS 27). After Homebrew updates paneru, remove it from that list and allow it again.
+On its first start paneru asks for permission (Privacy & Security > Device Control and Data Access, Accessibility before macOS 27). After the installer rebuilt paneru, remove it from that list and allow it again.
 
 The config is `~/.config/paneru/init.lua`. What differs from cberry:
 
-- **Layout.** Windows stand on a strip that scrolls: Opt + two-finger scroll. A new window never makes the others smaller.
+- **Layout.** Windows stand on a strip that scrolls: [swipe with three fingers](#three-finger-swipe). A new window never makes the others smaller.
 - **Opt+[ / ]** jump to the first / last window of the strip, **Shift+Opt+[ / ]** move the active window there.
-- **Opt+1…6** go to paneru's own virtual workspaces inside the current macOS desktop, not to macOS desktops. Shift+Opt+1…6 sends a window there and stays, Ctrl+Opt+1…6 goes with it. Trackpad swipes still change macOS desktops.
+- **Opt+1…6** go to paneru's own virtual workspaces inside the current macOS desktop, not to macOS desktops. Shift+Opt+1…6 sends a window there and stays, Ctrl+Opt+1…6 goes with it. Swipes with four fingers change macOS desktops. Shift+Opt + scroll up or down goes to the workspace above or below.
 - **Cmd+Opt+H / L** make the active window narrower / wider; its neighbours keep their width and slide along. **Opt+R** switches between half and full width.
 - **Opt+T** shows or hides Finder; its windows float on every virtual workspace.
 - **Opt+W** and **Cmd+Opt+/** work on an empty virtual workspace or while the desktop has focus.
@@ -40,6 +40,20 @@ The config is `~/.config/paneru/init.lua`. What differs from cberry:
 - **Steam**, **Premiere** and **After Effects** join the strip through rules in `init.lua`. paneru applies them only when it starts, so press Opt+Return after opening Steam or an Adobe project.
 
 A thin sliver of the windows on hidden workspaces stays visible in the bottom right corner: macOS does not let a window leave the screen completely.
+
+### Three-finger swipe
+
+Three fingers slide the strip, no key needed. Give them up in macOS first: System Settings > Trackpad > More Gestures, set **Swipe between full-screen applications** and **Mission Control** to four fingers. Otherwise macOS switches desktops at the same time.
+
+The installer builds paneru 0.6.1 with `patches/paneru-three-fingers.patch` into `~/bin/paneru`, and `rice-wm` takes it before Homebrew's. The patch adds:
+
+- acceleration: a slow swipe places the strip exactly, a quick one goes further and glides on;
+- a stop at the first and last window (`continuous = false`);
+- `scroll = { horizontal = false }`: Opt + scroll no longer slides the strip. Set it to `true` in `init.lua` to have that back, e.g. for a mouse.
+
+To tune the acceleration, put three numbers into `~/.config/paneru/swipe-curve.txt`: the factor for a slow swipe, for a fast one, and the finger speed in cm/s halfway between. It is read at every touch; without the file it is `0.45 3.2 16`. How far a flick glides is `deceleration` in `init.lua`.
+
+If the patched build fails, Homebrew's paneru is used: three fingers work there too, without the acceleration.
 
 ## Wallpaper picker
 

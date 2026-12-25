@@ -87,6 +87,8 @@ NOTPROTON_CASK="notprotonnot/notproton/notproton"
 
 CRANBERRY_URL="https://github.com/emreekici3/cranberry.git"
 CRANBERRY_REV="42b5ed9"
+PANERU_URL="https://github.com/karinushka/paneru.git"
+PANERU_REV="6e9ccda9e623e5bb775fcaae24aa6f4741a3962b"  # v0.6.1
 AMT_URL="https://github.com/sebasreateguib/AppleMusicTUI.git"
 # git options for clones: fail after a minute of stalled transfer instead of hanging.
 GIT_NET=(-c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60)
@@ -456,6 +458,32 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+step "Building paneru (scrolling window manager, patched for three-finger swipes)"
+# Not fatal: without it rice-wm takes Homebrew's paneru, where swipes have no acceleration.
+PANERU_REBUILT=0
+paneru_patch="$(patch_hash paneru-three-fingers.patch)" || die "hashing patches/paneru-three-fingers.patch failed"
+paneru_key="rev=$PANERU_REV patches=sha256:$paneru_patch"
+if stamp_current paneru "$paneru_key" "$BIN_DIR/paneru"; then
+    info "unchanged, skipped: paneru"
+else
+    clear_stamp paneru
+    src="$WORK/paneru"
+    info "the first build takes several minutes"
+    # The Rust version is not checked: Homebrew's may be a patch release behind the one paneru names.
+    if fetch_source "paneru" "https://github.com/karinushka/paneru/archive/$PANERU_REV.tar.gz" "$PANERU_URL" "$PANERU_REV" "$src" \
+        && git -C "$src" apply "$REPO_DIR/patches/paneru-three-fingers.patch" \
+        && run_long "cargo build of paneru" cargo build --release --locked --ignore-rust-version --bin paneru \
+            --manifest-path "$src/Cargo.toml" \
+        && codesign --force --sign - "$src/target/release/paneru"; then
+        install_binary "$src/target/release/paneru" paneru
+        write_stamp paneru "$paneru_key"
+        PANERU_REBUILT=1
+    else
+        warn "the patched paneru did not build; $([ -x "$BIN_DIR/paneru" ] && echo "the one in $BIN_DIR" || echo "Homebrew's") is used. Run the installer again after fixing it."
+    fi
+fi
+
+# ---------------------------------------------------------------------------
 step "Building AppleMusicTUI (musicplayer, monochrome + lyrics patch)"
 amt_patches="$(patch_hash applemusictui.patch)" || die "hashing patches/applemusictui.patch failed"
 amt_key="rev=$AMT_REV patches=sha256:$amt_patches"
@@ -756,7 +784,9 @@ step "Window manager service"
 WM="$("$BIN_DIR/rice-wm")" || WM=cberry
 if [ "$WM" = paneru ]; then
     info "paneru is the window manager in use; cberry stays switched off"
-    "$BIN_DIR/rice-wm" paneru || warn "paneru could not be started (see above)."
+    # A new build only runs after a restart.
+    if [ "$PANERU_REBUILT" -eq 1 ]; then wm_cmd=restart; else wm_cmd=paneru; fi
+    "$BIN_DIR/rice-wm" "$wm_cmd" || warn "paneru could not be started (see above)."
 else
     # Unload a service that may still point at an older binary, then load ours.
     run "cberry stop" "$BIN_DIR/cberry" stop
@@ -780,8 +810,10 @@ open "$APP" 2>/dev/null && info "opened $APP" || warn "could not open $APP; open
 info "total time: $(fmt_secs $(( $(date +%s) - START_TIME )))"
 if [ "$WM" = paneru ]; then
     WM_NOTES="1. Allow paneru when it asks: System Settings > Privacy & Security > Device Control
-       and Data Access (Accessibility before macOS 27). After Homebrew updated paneru,
-       remove it from that list and allow it again."
+       and Data Access (Accessibility before macOS 27). If this script rebuilt paneru,
+       remove it from that list and allow it again, then press Opt+Return.
+       For its three-finger swipe: System Settings > Trackpad > More Gestures, set
+       \"Swipe between full-screen applications\" and Mission Control to four fingers."
 else
     WM_NOTES="1. Grant Accessibility to cberry: System Settings > Privacy & Security >
        Accessibility, add $BIN_DIR/cberry (press + and Cmd+Shift+G to type the path),

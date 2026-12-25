@@ -78,7 +78,7 @@ final class KeybindsPage: NSView {
         case .paneru:
             for bind in PaneruConf.binds(in: lines) { add(Self.bindRow(bind), to: Self.group(ofPaneru: bind)) }
             mouseCard.setRows([
-                Self.mouseRow("Slide the strip", "⌥ + two-finger scroll"),
+                Self.mouseRow("Slide the strip", "three-finger swipe"),
                 Self.mouseRow("Go to the workspace above or below", "⌥⇧ + scroll up or down"),
             ])
         }

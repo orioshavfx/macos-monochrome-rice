@@ -11,6 +11,7 @@
 | Brewfile: fish, fastfetch, cmatrix, bat, fd, lsd, btop, tty-clock, neovim, tree-sitter-cli, lazygit, fzf, ripgrep, zoxide, ffmpeg, paneru, mole, go, rust; casks kitty, zotero, font-hasklug-nerd-font | Homebrew |
 | fisher (fetched from GitHub) and the plugins in `configs/fish/fish_plugins` | `~/.config/fish` |
 | `cberry`, built from cranberry `42b5ed9` + `patches/cranberry-latin-layout.patch` + `patches/cranberry-split-by-size.patch` + `patches/cranberry-insert-axis.patch`; with `--carry-patch` also the experimental `patches/cranberry-carry.patch`, see [macOS 27.3](troubleshooting.md#the-experimental-patch) | `~/bin/cberry` |
+| `paneru`, built from paneru `v0.6.1` + `patches/paneru-three-fingers.patch`, see [three-finger swipe](apps.md#three-finger-swipe); if it does not build, Homebrew's paneru is used | `~/bin/paneru` |
 | `musicplayer`, built from AppleMusicTUI `eb796cc` + `patches/applemusictui.patch` | `~/bin/musicplayer` |
 | `sysviz`, built from sysviz `v0.2.0` | `~/bin/sysviz` |
 | `configs/btop` (a grey btop theme, `themes/monochrome.theme`) and `configs/wallpicker` | `~/.config/btop`, `~/.config/wallpicker` |
@@ -65,7 +66,7 @@ rm -rf ~/Library/Application\ Support/Steam/Steam.AppBundle/Steam/Contents/MacOS
 rm -rf ~/Library/Application\ Support/Millennium/plugins/rice-protondb
 ~/bin/rice-wm cberry   # only if paneru is in use: stops it and removes its login item
 ~/bin/cberry stop; ~/bin/cberry uninstall
-rm ~/bin/rice-wm ~/bin/cberry ~/bin/musicplayer ~/bin/sysviz ~/bin/wallpicker ~/bin/on-desktop
+rm ~/bin/rice-wm ~/bin/cberry ~/bin/paneru ~/bin/musicplayer ~/bin/sysviz ~/bin/wallpicker ~/bin/on-desktop
 rm -rf ~/Applications/rice-settings.app ~/bin/rice-settings ~/.local/state/monochrome-macos-rice
 ```
 

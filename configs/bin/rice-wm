@@ -3,6 +3,7 @@
 #   rice-wm            print the one in use: cberry or paneru
 #   rice-wm cberry     stop paneru, start cberry (now and at every login)
 #   rice-wm paneru     stop cberry, start paneru (now and at every login)
+#   rice-wm restart    stop the one in use and start it again
 # The other one only loses its login item: its program, config and permissions stay.
 # If the new one does not start, the old one is started again and the exit code is 1.
 # Used by Rice Settings > WM and by install.sh.
@@ -13,6 +14,9 @@ export PATH
 CBERRY="$HOME/bin/cberry"
 PANERU_AGENT="$HOME/Library/LaunchAgents/com.github.karinushka.paneru.plist"
 STATE="$HOME/.local/state/monochrome-macos-rice/wm"
+# The patched paneru that install.sh builds into ~/bin is always taken before Homebrew's.
+OWN_PANERU="$HOME/bin/paneru"
+if [ -x "$OWN_PANERU" ]; then PANERU="$OWN_PANERU"; else PANERU=paneru; fi
 
 fail() { printf 'rice-wm: %s\n' "$*" >&2; exit 1; }
 running() { pgrep -U "$(id -u)" -x "$1" >/dev/null 2>&1; }
@@ -48,27 +52,33 @@ stop_cberry() {
     "$CBERRY" uninstall && wait_for down cberry
 }
 
+# other_paneru: Homebrew's paneru is the login item although there is one in ~/bin.
+other_paneru() {
+    [ "$PANERU" = "$OWN_PANERU" ] && [ -f "$PANERU_AGENT" ] && ! grep -qF ">$OWN_PANERU<" "$PANERU_AGENT"
+}
+
 start_paneru() {
+    if running paneru && other_paneru; then stop_paneru || return 1; fi
     if ! running paneru; then
         # Written anew each time: the login item holds the full path of the binary, which changes
         # when Homebrew updates paneru.
-        paneru reinstall || return 1
+        "$PANERU" reinstall || return 1
     elif [ ! -f "$PANERU_AGENT" ]; then
-        paneru install || return 1
+        "$PANERU" install || return 1
         return 0
     else
         return 0
     fi
-    paneru start && wait_for up paneru
+    "$PANERU" start && wait_for up paneru
 }
 
 stop_paneru() {
     if running paneru; then
         # Its own quit brings the windows of hidden workspaces back from the screen corner.
-        paneru send-cmd quit
+        "$PANERU" send-cmd quit
         wait_for down paneru
     fi
-    if [ -f "$PANERU_AGENT" ]; then paneru uninstall || return 1; fi
+    if [ -f "$PANERU_AGENT" ]; then "$PANERU" uninstall || return 1; fi
     wait_for down paneru
 }
 
@@ -86,12 +96,20 @@ case "${1:-current}" in
         save cberry || fail "cberry runs, but the choice could not be saved in $STATE"
         echo "cberry is running" ;;
     paneru)
-        command -v paneru >/dev/null 2>&1 || fail "paneru is not installed: brew install paneru"
+        command -v "$PANERU" >/dev/null 2>&1 || fail "paneru is not installed: brew install paneru"
         stop_cberry || { start_cberry; fail "cberry did not stop, nothing was switched"; }
-        start_paneru || { paneru uninstall; start_cberry; fail "paneru did not start, cberry is back"; }
+        start_paneru || { "$PANERU" uninstall; start_cberry; fail "paneru did not start, cberry is back"; }
         save paneru || fail "paneru runs, but the choice could not be saved in $STATE"
         echo "paneru is running" ;;
+    restart)
+        if [ "$(current)" = paneru ]; then
+            { stop_paneru && start_paneru; } || fail "paneru did not restart: run rice-wm paneru"
+            echo "paneru is running"
+        else
+            { stop_cberry && start_cberry; } || fail "cberry did not restart: run rice-wm cberry"
+            echo "cberry is running"
+        fi ;;
     *)
-        echo "usage: rice-wm [cberry | paneru]" >&2
+        echo "usage: rice-wm [cberry | paneru | restart]" >&2
         exit 2 ;;
 esac

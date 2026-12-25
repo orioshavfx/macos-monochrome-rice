@@ -26,11 +26,16 @@ paneru.setup {
   -- Every window adds 7 px of its own (rule `all`): 14 px between windows, 10 px at the edges.
   padding = { top = 3, bottom = 3, left = 3, right = 3 },
 
-  -- No finger gestures, so the trackpad swipes of macOS keep working.
-  -- Slide the strip by holding Opt and scrolling with two fingers.
+  -- Slide the strip with three fingers. macOS wants three fingers for its own desktops too:
+  -- give it four in System Settings > Trackpad > More Gestures.
+  -- horizontal = false: Opt + scroll belongs to the app. true: it slides the strip too (for a mouse).
+  -- Shift + Opt + scroll goes to the virtual workspace above or below.
   swipe = {
     continuous = false,
-    scroll = { modifier = "alt", vertical_modifier = "shift" },
+    deceleration = 2.0, -- how soon a flick with three fingers comes to rest: 1 glides far, 10 stops at once
+    -- vertical = true: three fingers up or down switch paneru's virtual workspaces.
+    gesture = { fingers_count = 3, vertical = false },
+    scroll = { horizontal = false, modifier = "alt", vertical_modifier = "shift" },
   },
 
   decorations = {

@@ -1,0 +1,309 @@
+diff --git a/src/config.rs b/src/config.rs
+index ddb13f0..797f1b2 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -916,6 +916,16 @@ impl Config {
+             .and_then(|scroll| scroll.vertical_modifier)
+     }
+ 
++    /// Whether scrolling with the scroll modifier slides the strip.
++    pub fn swipe_scroll_horizontal(&self) -> bool {
++        self.inner()
++            .swipe
++            .as_ref()
++            .and_then(|swipe| swipe.scroll.as_ref())
++            .and_then(|scroll| scroll.horizontal)
++            .unwrap_or(true)
++    }
++
+     pub fn swipe_scroll_window_step(&self) -> bool {
+         self.inner()
+             .swipe
+diff --git a/src/config/swipe.rs b/src/config/swipe.rs
+index 9018b97..aab9127 100644
+--- a/src/config/swipe.rs
++++ b/src/config/swipe.rs
+@@ -88,6 +88,11 @@ pub struct ScrollOptions {
+     /// Select one adjacent window per wheel input. Default: false.
+     pub window_step: Option<bool>,
+ 
++    /// Slide the strip with `modifier` and scrolling. Default: true. Turned off,
++    /// only `vertical_modifier` still does something, and plain `modifier`
++    /// scrolls go to the app.
++    pub horizontal: Option<bool>,
++
+     /// Modifier key(s) required for scroll wheel swiping.
+     /// Accepts the same format as keybindings: "alt", "cmd", "alt + cmd", "alt + rcmd" etc.
+     #[serde(default, deserialize_with = "deserialize_modifier")]
+diff --git a/src/ecs/scroll.rs b/src/ecs/scroll.rs
+index 192b8fc..61e053e 100644
+--- a/src/ecs/scroll.rs
++++ b/src/ecs/scroll.rs
+@@ -49,6 +49,85 @@ fn swipe_direction_modifier(direction: SwipeGestureDirection) -> f64 {
+     }
+ }
+ 
++/// How far a swipe moves the strip for its finger speed: less than the plain
++/// finger distance when slow, to place the strip exactly, and a multiple of it
++/// when fast, like the acceleration macOS gives a two-finger scroll.
++#[derive(Clone, Copy, Debug, PartialEq)]
++struct SwipeCurve {
++    slow: f64,
++    fast: f64,
++    /// Finger speed, in centimeters a second, halfway from `slow` to `fast`.
++    halfway: f64,
++}
++
++impl Default for SwipeCurve {
++    fn default() -> Self {
++        Self {
++            slow: 0.45,
++            fast: 3.2,
++            halfway: 16.0,
++        }
++    }
++}
++
++impl SwipeCurve {
++    /// Three numbers: slow, fast, halfway. Anything else is no curve.
++    fn parse(text: &str) -> Option<Self> {
++        let numbers = text
++            .split_whitespace()
++            .map(|number| {
++                number
++                    .parse::<f64>()
++                    .ok()
++                    .filter(|n| (0.01..=1000.0).contains(n))
++            })
++            .collect::<Option<Vec<_>>>()?;
++        let [slow, fast, halfway] = numbers[..] else {
++            return None;
++        };
++        Some(Self {
++            slow,
++            fast,
++            halfway,
++        })
++    }
++
++    /// The curve in `~/.config/paneru/swipe-curve.txt`, read at every touch, so
++    /// that it can be tried out without a restart.
++    fn load() -> Self {
++        std::env::home_dir()
++            .and_then(|home| {
++                std::fs::read_to_string(home.join(".config/paneru/swipe-curve.txt")).ok()
++            })
++            .and_then(|text| Self::parse(&text))
++            .unwrap_or_default()
++    }
++
++    fn gain(self, speed: f64) -> f64 {
++        let speed = speed * speed;
++        self.slow + (self.fast - self.slow) * speed / (speed + self.halfway * self.halfway)
++    }
++}
++
++/// The curve of the current touch and how fast its fingers are.
++#[derive(Default)]
++struct SwipeAcceleration {
++    curve: SwipeCurve,
++    speed: Option<f64>,
++}
++
++/// The finger speed of a swipe, smoothed over its samples.
++fn swipe_speed(last: Option<f64>, distance_cm: f64, elapsed_secs: Option<f64>) -> Option<f64> {
++    let Some(elapsed) = elapsed_secs.filter(|elapsed| *elapsed >= MIN_VELOCITY_SAMPLE_SECS) else {
++        return last;
++    };
++    let speed = distance_cm.abs() / elapsed;
++    if !speed.is_finite() {
++        return last;
++    }
++    Some(last.map_or(speed, |last| 0.5 * last + 0.5 * speed))
++}
++
+ fn scroll_wheel_scale(swipe_sensitivity: f64) -> f64 {
+     const SCROLL_SCALE_UPPER: f64 = 0.15;
+     const SCROLL_SCALE_LOWER: f64 = 0.005;
+@@ -381,6 +460,7 @@ fn swipe_gesture(
+     >,
+     time: Res<Time>,
+     config: Res<Config>,
++    mut acceleration: Local<SwipeAcceleration>,
+     mut commands: Commands,
+ ) {
+     let swipe_sensitivity = config.swipe_sensitivity();
+@@ -402,6 +482,10 @@ fn swipe_gesture(
+                 touchpad_down = true;
+                 touchpad_up = false;
+                 total_delta = 0.0;
++                *acceleration = SwipeAcceleration {
++                    curve: SwipeCurve::load(),
++                    speed: None,
++                };
+             }
+             Event::TouchpadUp => {
+                 touchpad_up = true;
+@@ -413,8 +497,8 @@ fn swipe_gesture(
+             Event::Swipe {
+                 delta,
+                 fingers,
++                distance_cm,
+                 elapsed_secs,
+-                ..
+             } if delta.is_finite()
+                 && config
+                     .swipe_gesture_fingers()
+@@ -422,8 +506,11 @@ fn swipe_gesture(
+                 && !config.swipe_gesture_paging() =>
+             {
+                 touchpad_up = false;
++                let speed = swipe_speed(acceleration.speed, *distance_cm, *elapsed_secs);
++                acceleration.speed = speed;
++                let delta = delta * acceleration.curve.gain(speed.unwrap_or(0.0));
+                 total_delta += delta;
+-                velocity_samples.add(*delta, *elapsed_secs);
++                velocity_samples.add(delta, *elapsed_secs);
+                 has_scroll_event = true;
+                 has_gesture_event = true;
+             }
+@@ -456,6 +543,8 @@ fn swipe_gesture(
+     }
+ 
+     if has_scroll_event {
++        // `continuous = false`: stop at the outer windows instead of stretching past them.
++        let stretches = has_gesture_event && config.continuous_swipe();
+         let viewport_width = f64::from(active_display.bounds().width());
+         let direction_modifier = swipe_direction_modifier(config.swipe_gesture_direction());
+ 
+@@ -484,7 +573,7 @@ fn swipe_gesture(
+             };
+             scrolling.is_user_swiping = true;
+             scrolling.last_event = time.elapsed();
+-            scrolling.rubber_band = has_gesture_event;
++            scrolling.rubber_band = stretches;
+             scrolling.position +=
+                 total_delta * viewport_width * direction_modifier * swipe_sensitivity;
+         } else if let Ok(mut entity_commands) = commands.get_entity(*entity) {
+@@ -494,7 +583,7 @@ fn swipe_gesture(
+                     + total_delta * viewport_width * direction_modifier * swipe_sensitivity,
+                 is_user_swiping: !touchpad_up,
+                 last_event: time.elapsed(),
+-                rubber_band: has_gesture_event,
++                rubber_band: stretches,
+                 ends: None,
+             });
+         }
+diff --git a/src/lua/api.rs b/src/lua/api.rs
+index e02dd9f..0af50f0 100644
+--- a/src/lua/api.rs
++++ b/src/lua/api.rs
+@@ -774,11 +774,13 @@ fn config_to_lua_table(lua: &Lua, config: &Config) -> mlua::Result<Table> {
+ 
+     let ScrollOptions {
+         window_step: _,
++        horizontal: _,
+         modifier: _,
+         vertical_modifier: _,
+     } = ScrollOptions::default();
+     let scroll = lua.create_table()?;
+     scroll.set("window_step", config.swipe_scroll_window_step())?;
++    scroll.set("horizontal", config.swipe_scroll_horizontal())?;
+     scroll.set("modifier", format_modifiers(config.swipe_scroll_modifier()))?;
+     scroll.set(
+         "vertical_modifier",
+diff --git a/src/platform/input.rs b/src/platform/input.rs
+index 6345145..f27be1f 100644
+--- a/src/platform/input.rs
++++ b/src/platform/input.rs
+@@ -363,6 +363,8 @@ pub(super) struct InputHandler {
+     /// Whether a macOS momentum coast started inside `VERTICAL_GESTURE_SCROLL_SUPPRESS`
+     /// and should keep being dropped until `MOMENTUM_PHASE_END` or a fresh scroll.
+     suppressing_momentum: bool,
++    /// The swipe's fingers are down, and no lift was reported yet.
++    swipe_contact: bool,
+     /// Whether the overview may take the current trackpad scroll stream:
+     /// only one that began after the overview's touch was over. Scrolls
+     /// from the overview's own fingers lifting, and their momentum, are
+@@ -409,6 +411,7 @@ impl InputHandler {
+             run_loop_source: None,
+             last_swipe_time: None,
+             suppressing_momentum: false,
++            swipe_contact: false,
+             overview_scroll_live: false,
+             finger_landed_at: None,
+             held_swipes: Vec::new(),
+@@ -788,6 +791,11 @@ impl InputHandler {
+                 _ = events.send(Event::VerticalScrollTick { delta: v_delta });
+                 return true;
+             }
++            // `horizontal = false`: the strip moves by swipes alone. What comes
++            // with the modifier alone is the app's.
++            if !self.config.swipe_scroll_horizontal() {
++                return combined_match;
++            }
+ 
+             // Normalize macOS scroll deltas into Paneru's horizontal gesture sign
+             // convention (positive = fingers left / forward) so modifier+scroll
+@@ -945,6 +953,7 @@ impl InputHandler {
+             let phase = ns_event.phase();
+             if phase.0 & NS_EVENT_PHASE_CANCELLED != 0 || phase.0 & NS_EVENT_PHASE_ENDED != 0 {
+                 self.previous_touches.clear();
++                self.swipe_contact = false;
+                 self.invalid_device_size_warned = false;
+                 self.last_swipe_sample_timestamp = None;
+                 // A quick flick shorter than the grace still counts.
+@@ -997,6 +1006,11 @@ impl InputHandler {
+                 return true;
+             }
+             if !overview && !gesture_should_intercept(configured_fingers, fingers.len()) {
++                // A finger of the swipe is off. macOS ends the gesture only
++                // some time later, when the strip would have stopped already.
++                if !fingers.is_empty() {
++                    self.swipe_lifted();
++                }
+                 // AppKit interleaves phase events with an empty touch set
+                 // between usable samples. They do not mean the fingers lifted;
+                 // swallow them while a swipe is active so macOS does not see
+@@ -1026,6 +1040,7 @@ impl InputHandler {
+                 }
+             }
+ 
++            let lifting = fingers.iter().any(|finger| finger.ended);
+             let movement = swipe_movement(&self.previous_touches, &fingers, same_touch_identity);
+             let elapsed_secs = self
+                 .last_swipe_sample_timestamp
+@@ -1035,7 +1050,15 @@ impl InputHandler {
+             let Some(configured_fingers) = configured_fingers else {
+                 return false;
+             };
+-            self.dispatch_swipe_movement(movement, configured_fingers, elapsed_secs, timestamp);
++            // Once a finger is off, what the others still do is not the swipe.
++            if !lifting || self.swipe_contact {
++                self.dispatch_swipe_movement(movement, configured_fingers, elapsed_secs, timestamp);
++            }
++            if lifting {
++                self.swipe_lifted();
++            } else {
++                self.swipe_contact = true;
++            }
+ 
+             // If we have 3 or more fingers on the trackpad, we intercept the event
+             // to prevent it from being interpreted as a scroll by the OS.
+@@ -1043,6 +1066,16 @@ impl InputHandler {
+         })
+     }
+ 
++    /// Reports the lift of a swipe, once, as soon as the first finger is off.
++    fn swipe_lifted(&mut self) {
++        if std::mem::take(&mut self.swipe_contact) {
++            self.flush_held_swipes();
++            if let Some(events) = &self.events {
++                _ = events.send(Event::TouchpadUp);
++            }
++        }
++    }
++
+     fn dispatch_swipe_movement(
+         &mut self,
+         movement: Option<SwipeMovement>,

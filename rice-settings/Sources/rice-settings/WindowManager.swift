@@ -14,7 +14,9 @@ enum WindowManager: String, CaseIterable {
     }
 
     static var paneruPath: String? {
-        ["/opt/homebrew/bin/paneru", "/usr/local/bin/paneru"]
+        // The same order as rice-wm: the patched build of the rice first.
+        [FileManager.default.homeDirectoryForCurrentUser.path + "/bin/paneru",
+         "/opt/homebrew/bin/paneru", "/usr/local/bin/paneru"]
             .first { FileManager.default.isExecutableFile(atPath: $0) }
     }
 
