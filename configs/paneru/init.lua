@@ -19,8 +19,8 @@ paneru.setup {
     sliver_width = 1,
     -- Hold fn and move the mouse to change a window's width: remove the two dashes.
     -- mouse_resize_modifier = "fn",
-    -- The widths Opt+R goes through, as shares of the screen.
-    preset_column_widths = { 0.33, 0.5, 0.66, 1.0 },
+    -- The widths Opt+R switches between, as shares of the screen.
+    preset_column_widths = { 0.5, 1.0 },
   },
 
   -- Every window adds 7 px of its own (rule `all`): 14 px between windows, 10 px at the edges.
@@ -165,7 +165,7 @@ bind("cmd + alt - h", move_border(-1))  -- Move the border between two windows l
 bind("cmd + alt - l", move_border(1))  -- Move the border between two windows right
 bind("cmd + alt - j", "window vertical step grow")  -- Make window taller
 bind("cmd + alt - k", "window vertical step shrink")  -- Make window shorter
-bind("alt - r", "window resize")  -- Next width: third, half, two thirds, full
+bind("alt - r", "window resize")  -- Half or full width
 bind("alt - 0", "window balance")  -- Same width for all columns
 bind("alt - m", "window fullwidth")  -- Full width and back
 bind("alt - f", "window manage")  -- Float window and back

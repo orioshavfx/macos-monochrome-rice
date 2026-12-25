@@ -31,7 +31,7 @@ The config is `~/.config/paneru/init.lua`. What differs from cberry:
 
 - **Layout.** Windows stand on a strip that scrolls: Opt + two-finger scroll. A new window never makes the others smaller.
 - **Opt+1…6** go to paneru's own virtual workspaces inside the current macOS desktop, not to macOS desktops. Shift+Opt+1…6 sends a window there and stays, Ctrl+Opt+1…6 goes with it. Trackpad swipes still change macOS desktops.
-- **Cmd+Opt+H / L** move the border between the active window and its neighbour to the left / right. **Opt+R** steps through a third, half, two thirds and full width.
+- **Cmd+Opt+H / L** move the border between the active window and its neighbour to the left / right. **Opt+R** switches between half and full width.
 - **Opt+T** shows or hides Finder; its windows float on every virtual workspace.
 - **Opt+W** and **Cmd+Opt+/** work on an empty virtual workspace or while the desktop has focus.
 - **Opt+O** is an overview of all workspaces, **Ctrl+Opt+Q** quits paneru (`rice-wm paneru` starts it again).
