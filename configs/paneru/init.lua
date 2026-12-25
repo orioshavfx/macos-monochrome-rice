@@ -102,12 +102,16 @@ bind("alt - h", "window focus west")  -- Focus window left
 bind("alt - j", "window focus south")  -- Focus window down
 bind("alt - k", "window focus north")  -- Focus window up
 bind("alt - l", "window focus east")  -- Focus window right
+bind("alt - leftbracket", "window focus first")  -- First window of the strip
+bind("alt - rightbracket", "window focus last")  -- Last window of the strip
 
 -- Swap
 bind("shift + alt - h", "window swap west")  -- Swap window left
 bind("shift + alt - j", "window swap south")  -- Swap window down
 bind("shift + alt - k", "window swap north")  -- Swap window up
 bind("shift + alt - l", "window swap east")  -- Swap window right
+bind("shift + alt - leftbracket", "window swap first")  -- Move window to the start of the strip
+bind("shift + alt - rightbracket", "window swap last")  -- Move window to the end of the strip
 
 -- Columns
 bind("ctrl + alt + shift - h", "window stack")  -- Put window into the column on the left
