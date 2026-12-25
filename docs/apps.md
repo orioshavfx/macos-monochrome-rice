@@ -37,7 +37,7 @@ The config is `~/.config/paneru/init.lua`. What differs from cberry:
 - **Opt+W** and **Cmd+Opt+/** work on an empty virtual workspace or while the desktop has focus.
 - **Opt+O** is an overview of all workspaces, **Opt+Return** restarts paneru, **Ctrl+Opt+Q** quits it (`rice-wm paneru` starts it again).
 - Moving and resizing with fn + drag is a cberry feature.
-- **Steam** joins the strip through a rule in `init.lua`. paneru applies it only when it starts, so press Opt+Return after opening Steam.
+- **Steam**, **Premiere** and **After Effects** join the strip through rules in `init.lua`. paneru applies them only when it starts, so press Opt+Return after opening Steam or an Adobe project.
 
 A thin sliver of the windows on hidden workspaces stays visible in the bottom right corner: macOS does not let a window leave the screen completely.
 

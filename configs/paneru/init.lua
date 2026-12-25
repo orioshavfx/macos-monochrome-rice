@@ -63,6 +63,16 @@ paneru.setup {
       manage = true,
       floating = false,
     },
+    -- Premiere and After Effects do not list their windows, paneru only finds them while it starts:
+    -- press Opt+Return once the project is open. Dialogs opened later stay out by themselves.
+    -- Premiere: only the project window, which has the project file in its title.
+    premiere = { title = "\\.prproj", role = "AXLayoutArea", manage = true, floating = false },
+    after_effects = {
+      title = ".*",
+      bundle_id = "com.adobe.AfterEffects.application",
+      manage = true,
+      floating = false,
+    },
   },
 }
 
