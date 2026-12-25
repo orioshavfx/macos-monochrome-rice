@@ -76,8 +76,16 @@ paneru.setup {
     after_effects = {
       title = ".*",
       bundle_id = "com.adobe.AfterEffects.application",
+      role = "AXLayoutArea",
       manage = true,
       floating = false,
+    },
+    -- Windows of plugins, such as the search bar of Command Frame: ordinary macOS windows, they float.
+    after_effects_plugins = {
+      title = ".*",
+      bundle_id = "com.adobe.AfterEffects.application",
+      role = "AXWindow",
+      floating = true,
     },
   },
 }
