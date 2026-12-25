@@ -1,6 +1,6 @@
 # monochrome-macos-rice
 
-A monochrome macOS setup: black, white and greys only. A tiling window manager, a terminal with everything in it, and matching themes for the editors and Steam, installed by one script.
+A monochrome macOS setup: black, white and greys only. Two tiling window managers to choose from (one like bspwm, one like niri), a terminal with everything in it, and matching themes for the editors and Steam, installed by one script.
 
 ![btop, fastfetch and Claude Code in greys](docs/img/overview.png)
 
@@ -42,7 +42,14 @@ The choice is kept for later runs and updates. Changing it rebuilds cberry, so g
 
 ### cberry or paneru
 
-The rice comes with a second window manager, [paneru](https://github.com/karinushka/paneru). Instead of splitting the screen it puts windows side by side on a strip you scroll through. cberry is the default. Switch in Rice Settings > **WM**, or in a terminal:
+The rice has two window managers. If you know the Linux ones:
+
+| | Like | How windows are laid out |
+| --- | --- | --- |
+| **[cberry](https://github.com/emreekici3/cranberry)** (default) | [bspwm](https://github.com/baskerville/bspwm) | they share the screen: a new window splits an existing one |
+| **[paneru](https://github.com/karinushka/paneru)** | [niri](https://github.com/YaLTeR/niri) | they stand side by side on a strip you scroll through: a new window never shrinks the others |
+
+One runs at a time. Switch in Rice Settings > **WM**, or in a terminal:
 
 ```sh
 ~/bin/rice-wm paneru
@@ -55,8 +62,8 @@ On macOS 27.3 paneru cannot move windows between desktops either, but it has vir
 
 | | |
 | --- | --- |
-| **[cberry](https://github.com/emreekici3/cranberry)** | tiling window manager, patched so binds also work in a non-Latin layout (e.g. Russian) |
-| **[paneru](https://github.com/karinushka/paneru)** | the other window manager, off until you [switch to it](#cberry-or-paneru) |
+| **[cberry](https://github.com/emreekici3/cranberry)** | tiling window manager in the manner of bspwm, patched so binds also work in a non-Latin layout (e.g. Russian) |
+| **[paneru](https://github.com/karinushka/paneru)** | scrolling window manager in the manner of niri, off until you [switch to it](#cberry-or-paneru) |
 | **kitty** + **fish** | translucent grey terminal in Hasklug Nerd Font; fastfetch on start, short aliases (`ls` = lsd, `cat` = bat, `grep` = rg, `o` = open this folder in Finder) |
 | **Rice Settings** | a small native app to change all of this: Opt+U or `setup` ([more](docs/apps.md#rice-settings)) |
 | **wallpicker** | full-screen wallpaper carousel: Opt+W on the desktop ([more](docs/apps.md#wallpaper-picker)) |

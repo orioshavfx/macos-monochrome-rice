@@ -23,7 +23,7 @@ Or build it by hand: `sh ~/bin/rice-settings/build.sh`.
 
 ## paneru
 
-[paneru](https://github.com/karinushka/paneru) is the second window manager of the rice. Only one runs at a time: switch on the **WM** page of Rice Settings or with `rice-wm cberry` / `rice-wm paneru`. The choice holds after a restart and for later runs of the installer. The other one is only switched off; its program, config and permissions stay. If the new one does not start, the old one comes back.
+[paneru](https://github.com/karinushka/paneru) is the second window manager of the rice, a scrolling one like [niri](https://github.com/YaLTeR/niri) (cberry is closer to bspwm). Only one runs at a time: switch on the **WM** page of Rice Settings or with `rice-wm cberry` / `rice-wm paneru`. The choice holds after a restart and for later runs of the installer. The other one is only switched off; its program, config and permissions stay. If the new one does not start, the old one comes back.
 
 On its first start paneru asks for permission (Privacy & Security > Device Control and Data Access, Accessibility before macOS 27). After Homebrew updates paneru, remove it from that list and allow it again.
 
