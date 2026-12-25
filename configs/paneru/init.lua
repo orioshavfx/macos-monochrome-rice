@@ -55,6 +55,14 @@ paneru.setup {
       floating = true,
       grid = "6:6:1:1:4:4",
     },
+    -- Steam draws its own window, so paneru leaves it out unless told to take it. Only the main
+    -- window: Steam's menus and notifications are windows too and must stay out.
+    steam = {
+      title = "^Steam$",
+      bundle_id = "com.valvesoftware.steam.helper",
+      manage = true,
+      floating = false,
+    },
   },
 }
 
