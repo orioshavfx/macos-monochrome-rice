@@ -49,6 +49,7 @@ The installer builds paneru 0.6.1 with `patches/paneru-three-fingers.patch` into
 
 - acceleration: a slow swipe places the strip exactly, a quick one goes further and glides on;
 - a stop at the first and last window (`continuous = false`);
+- a tidy end: the window nearest the middle slides into the middle and gets the focus, instead of the strip stopping between two windows. The first and last window stop at the edge of the screen. Off with `center = false` in `gesture`;
 - `scroll = { horizontal = false }`: Opt + scroll no longer slides the strip. Set it to `true` in `init.lua` to have that back, e.g. for a mouse.
 
 To tune the acceleration, put three numbers into `~/.config/paneru/swipe-curve.txt`: the factor for a slow swipe, for a fast one, and the finger speed in cm/s halfway between. It is read at every touch; without the file it is `0.45 3.2 16`. How far a flick glides is `deceleration` in `init.lua`.

@@ -1,8 +1,44 @@
+diff --git a/CONFIGURATION.md b/CONFIGURATION.md
+index 147f8d8..2e98ebe 100644
+--- a/CONFIGURATION.md
++++ b/CONFIGURATION.md
+@@ -81,6 +81,7 @@ Configure trackpad gestures and scroll-wheel window sliding.
+ | `vertical` | Boolean | `true` | Interpret the vertical gestures with `fingers_count` or ignore them. Enabling this allows using vertical swipe gestures to change virtual desktops. |
+ | `paging` | Boolean | `false` | Focus one adjacent window for each horizontal gesture threshold instead of sliding the strip freely. |
+ | `page_distance_cm` | Positive float | `2.0` | Approximate horizontal finger travel in centimeters required for each page when `paging = true`. |
++| `center` | Boolean | `false` | When a swipe comes to rest, bring the window nearest the middle into the middle, as far as the ends of the strip allow, and focus it. |
+ | `haptics` | Boolean | `true` | Emit a haptic pulse after each confirmed paging focus change. Set to `false` to disable pulses. |
+ | `overview_fingers` | Integer | *None* | Number of fingers for the overview gesture: swipe up to open it, down to close. Must be 3 or more and differ from `fingers_count`; unset disables the gesture (the `overview` command and keybinding still work). |
+ 
+@@ -128,6 +129,7 @@ Each additional 2 cm of horizontal finger travel selects another window. Haptics
+ | :--- | :--- | :--- | :--- |
+ | `modifier` | String | `"alt"` | Modifier key(s) required to slide windows with the scroll wheel: `"alt"`, `"rcmd"`, `"ralt + cmd"`, `"lctrl + lalt + cmd"`, etc. |
+ | `window_step` | Boolean | `false` | Select one adjacent column per accepted wheel input. This uses the same focus commands as `window_focus_west` and `window_focus_east`. |
++| `horizontal` | Boolean | `true` | Slide the strip with `modifier` and scrolling. If `false`, only `vertical_modifier` still does something. |
+ | `vertical_modifier` | String | *None* | Additional modifier key that, when held together with `modifier`, switches virtual workspaces vertically instead of scrolling horizontally. For example, if `modifier = "alt"` and `vertical_modifier = "shift"`, then `alt + scroll` slides windows horizontally and `alt + shift + scroll` switches virtual workspace rows. |
+ 
+ To select windows with Alt + mouse wheel, enable window steps:
 diff --git a/src/config.rs b/src/config.rs
-index ddb13f0..797f1b2 100644
+index ddb13f0..cb06498 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -916,6 +916,16 @@ impl Config {
+@@ -572,6 +572,15 @@ impl Config {
+             .unwrap_or(2.0)
+     }
+ 
++    pub fn swipe_gesture_center(&self) -> bool {
++        self.inner()
++            .swipe
++            .as_ref()
++            .and_then(|swipe| swipe.gesture.as_ref())
++            .and_then(|gesture| gesture.center)
++            .unwrap_or(false)
++    }
++
+     pub fn swipe_gesture_haptics(&self) -> bool {
+         self.inner()
+             .swipe
+@@ -916,6 +925,16 @@ impl Config {
              .and_then(|scroll| scroll.vertical_modifier)
      }
  
@@ -20,10 +56,22 @@ index ddb13f0..797f1b2 100644
          self.inner()
              .swipe
 diff --git a/src/config/swipe.rs b/src/config/swipe.rs
-index 9018b97..aab9127 100644
+index 9018b97..98ea8f5 100644
 --- a/src/config/swipe.rs
 +++ b/src/config/swipe.rs
-@@ -88,6 +88,11 @@ pub struct ScrollOptions {
+@@ -59,6 +59,11 @@ pub struct GestureOptions {
+     #[serde(default, deserialize_with = "positive_distance_cm")]
+     pub page_distance_cm: Option<f64>,
+ 
++    /// When a swipe comes to rest, bring the window nearest the middle into the
++    /// middle, as far as the ends of the strip allow, and focus it.
++    /// Default: false.
++    pub center: Option<bool>,
++
+     /// Play a haptic pulse for each confirmed paging focus change. Default: true.
+     pub haptics: Option<bool>,
+ 
+@@ -88,6 +93,11 @@ pub struct ScrollOptions {
      /// Select one adjacent window per wheel input. Default: false.
      pub window_step: Option<bool>,
  
@@ -35,11 +83,67 @@ index 9018b97..aab9127 100644
      /// Modifier key(s) required for scroll wheel swiping.
      /// Accepts the same format as keybindings: "alt", "cmd", "alt + cmd", "alt + rcmd" etc.
      #[serde(default, deserialize_with = "deserialize_modifier")]
+diff --git a/src/ecs.rs b/src/ecs.rs
+index 13b52a3..4e14939 100644
+--- a/src/ecs.rs
++++ b/src/ecs.rs
+@@ -562,6 +562,21 @@ pub struct Scrolling {
+     /// Raw trackpad swipes can pull the strip past a bound and spring back.
+     pub(super) rubber_band: bool,
+     pub(super) ends: Option<(f64, f64)>,
++    pub(super) settling: Settling,
++}
++
++/// What a swipe does once the fingers are off, with `swipe.gesture.center`.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub(super) enum Settling {
++    /// Coast freely.
++    #[default]
++    No,
++    /// Look for the window to stop at.
++    Wanted,
++    /// On the way to the window.
++    To(Entity),
++    /// There, not focused yet.
++    Arrived(Entity),
+ }
+ 
+ #[derive(Component, Clone, Debug, Default, Deref, DerefMut)]
+@@ -1430,6 +1445,7 @@ mod tests {
+                     last_event: Duration::from_secs(1),
+                     rubber_band: false,
+                     ends: None,
++                    settling: super::Settling::No,
+                 });
+             }),
+             "overlay must rerun to hide when Scrolling starts"
 diff --git a/src/ecs/scroll.rs b/src/ecs/scroll.rs
-index 192b8fc..61e053e 100644
+index 192b8fc..bfc073b 100644
 --- a/src/ecs/scroll.rs
 +++ b/src/ecs/scroll.rs
-@@ -49,6 +49,85 @@ fn swipe_direction_modifier(direction: SwipeGestureDirection) -> f64 {
+@@ -17,17 +17,18 @@ use tracing::{Level, instrument};
+ use crate::commands::{Command, Direction, Operation};
+ use crate::config::Config;
+ use crate::config::swipe::{SwipeGestureDirection, focus_direction};
++use crate::ecs::focus::FocusHistory;
+ use crate::ecs::layout::LayoutStrip;
+-use crate::ecs::params::{ActiveDisplay, Windows};
++use crate::ecs::params::{ActiveDisplay, GlobalState, Windows};
+ use crate::ecs::workspace::PreviousStripPosition;
+ use crate::ecs::{
+     ActiveWorkspaceMarker, ManualStripOffset, MissionControlActive, Position, PreUpdateSet,
+-    RepositionMarker, Scrolling, SendMessageTrigger, UpdateSet,
++    RepositionMarker, Scrolling, SendMessageTrigger, Settling, SpawnCommandsExt as _, UpdateSet,
+ };
+ use bevy::ecs::schedule::common_conditions::on_message;
+ 
+ use crate::events::{Event, InputEvent};
+-use crate::manager::{Window, WindowManager};
++use crate::manager::{Window, WindowManager, origin_from};
+ use crate::platform::Modifiers;
+ use crate::util::round_px;
+ 
+@@ -49,6 +50,87 @@ fn swipe_direction_modifier(direction: SwipeGestureDirection) -> f64 {
      }
  }
  
@@ -108,6 +212,8 @@ index 192b8fc..61e053e 100644
 +struct SwipeAcceleration {
 +    curve: SwipeCurve,
 +    speed: Option<f64>,
++    /// The strip moved, and the lift that ends the swipe is still to come.
++    swiped: bool,
 +}
 +
 +/// The finger speed of a swipe, smoothed over its samples.
@@ -125,7 +231,31 @@ index 192b8fc..61e053e 100644
  fn scroll_wheel_scale(swipe_sensitivity: f64) -> f64 {
      const SCROLL_SCALE_UPPER: f64 = 0.15;
      const SCROLL_SCALE_LOWER: f64 = 0.005;
-@@ -381,6 +460,7 @@ fn swipe_gesture(
+@@ -286,10 +368,12 @@ impl Plugin for ScrollEventsPlugin {
+                         .run_if(mission_control_inactive)
+                         .run_if(on_message::<InputEvent>),
+                     update_scrolling_bounds,
++                    settle_swipe,
+                     apply_inertia,
+                     apply_snap_force,
+                     scrolling_integrator,
+                     apply_scrolling_constraints,
++                    swipe_settled,
+                     swiping_timeout,
+                 )
+                     .chain(),
+@@ -376,11 +460,17 @@ fn swipe_gesture(
+     mut messages: MessageReader<InputEvent>,
+     active_display: ActiveDisplay,
+     mut active_workspace: Single<
+-        (Entity, &Position, Option<&mut Scrolling>),
++        (
++            Entity,
++            &Position,
++            Option<&mut Scrolling>,
++            Has<RepositionMarker>,
++        ),
+         With<ActiveWorkspaceMarker>,
      >,
      time: Res<Time>,
      config: Res<Config>,
@@ -133,18 +263,19 @@ index 192b8fc..61e053e 100644
      mut commands: Commands,
  ) {
      let swipe_sensitivity = config.swipe_sensitivity();
-@@ -402,6 +482,10 @@ fn swipe_gesture(
+@@ -402,6 +492,11 @@ fn swipe_gesture(
                  touchpad_down = true;
                  touchpad_up = false;
                  total_delta = 0.0;
 +                *acceleration = SwipeAcceleration {
 +                    curve: SwipeCurve::load(),
 +                    speed: None,
++                    swiped: acceleration.swiped,
 +                };
              }
              Event::TouchpadUp => {
                  touchpad_up = true;
-@@ -413,8 +497,8 @@ fn swipe_gesture(
+@@ -413,8 +508,8 @@ fn swipe_gesture(
              Event::Swipe {
                  delta,
                  fingers,
@@ -154,12 +285,13 @@ index 192b8fc..61e053e 100644
              } if delta.is_finite()
                  && config
                      .swipe_gesture_fingers()
-@@ -422,8 +506,11 @@ fn swipe_gesture(
+@@ -422,8 +517,12 @@ fn swipe_gesture(
                  && !config.swipe_gesture_paging() =>
              {
                  touchpad_up = false;
 +                let speed = swipe_speed(acceleration.speed, *distance_cm, *elapsed_secs);
 +                acceleration.speed = speed;
++                acceleration.swiped = true;
 +                let delta = delta * acceleration.curve.gain(speed.unwrap_or(0.0));
                  total_delta += delta;
 -                velocity_samples.add(*delta, *elapsed_secs);
@@ -167,8 +299,30 @@ index 192b8fc..61e053e 100644
                  has_scroll_event = true;
                  has_gesture_event = true;
              }
-@@ -456,6 +543,8 @@ fn swipe_gesture(
+@@ -435,7 +534,7 @@ fn swipe_gesture(
+         return;
      }
+ 
+-    let (entity, position, scrolling) = &mut *active_workspace;
++    let (entity, position, scrolling, repositioning) = &mut *active_workspace;
+ 
+     // The user is driving the strip by hand now, so an earlier deliberate
+     // placement (center, snap) no longer describes where they want it.
+@@ -453,9 +552,21 @@ fn swipe_gesture(
+         }
+         scrolling.is_user_swiping = true;
+         scrolling.last_event = time.elapsed();
++        // Caught on its way to a window: it goes on when the fingers are off.
++        acceleration.swiped |= scrolling.settling != Settling::No;
++        scrolling.settling = Settling::No;
+     }
++    let settling =
++        if touchpad_up && std::mem::take(&mut acceleration.swiped) && config.swipe_gesture_center()
++        {
++            Settling::Wanted
++        } else {
++            Settling::No
++        };
  
      if has_scroll_event {
 +        // `continuous = false`: stop at the outer windows instead of stretching past them.
@@ -176,29 +330,321 @@ index 192b8fc..61e053e 100644
          let viewport_width = f64::from(active_display.bounds().width());
          let direction_modifier = swipe_direction_modifier(config.swipe_gesture_direction());
  
-@@ -484,7 +573,7 @@ fn swipe_gesture(
+@@ -484,7 +595,8 @@ fn swipe_gesture(
              };
              scrolling.is_user_swiping = true;
              scrolling.last_event = time.elapsed();
 -            scrolling.rubber_band = has_gesture_event;
 +            scrolling.rubber_band = stretches;
++            scrolling.settling = Settling::No;
              scrolling.position +=
                  total_delta * viewport_width * direction_modifier * swipe_sensitivity;
          } else if let Ok(mut entity_commands) = commands.get_entity(*entity) {
-@@ -494,7 +583,7 @@ fn swipe_gesture(
+@@ -494,19 +606,38 @@ fn swipe_gesture(
                      + total_delta * viewport_width * direction_modifier * swipe_sensitivity,
                  is_user_swiping: !touchpad_up,
                  last_event: time.elapsed(),
 -                rubber_band: has_gesture_event,
 +                rubber_band: stretches,
                  ends: None,
++                settling,
              });
          }
++    } else if settling == Settling::Wanted
++        && scrolling.is_none()
++        && !*repositioning
++        && let Ok(mut entity_commands) = commands.get_entity(*entity)
++    {
++        // The fingers rested before the lift, and the scroll ended there.
++        entity_commands.try_insert(Scrolling {
++            velocity: 0.0,
++            position: f64::from(position.0.x),
++            is_user_swiping: false,
++            last_event: time.elapsed(),
++            rubber_band: false,
++            ends: None,
++            settling,
++        });
+     }
+     if touchpad_up && let Some(scrolling) = scrolling.as_mut() {
+         scrolling.release(time.elapsed());
++        if settling != Settling::No {
++            scrolling.settling = settling;
++        }
+     }
+ }
+ 
+ #[instrument(level = Level::TRACE, skip_all)]
+ pub(super) fn swiping_timeout(
+-    strips: Populated<(Entity, &Scrolling), With<LayoutStrip>>,
++    strips: Populated<(Entity, &Scrolling, Has<ActiveWorkspaceMarker>), With<LayoutStrip>>,
+     active_display: ActiveDisplay,
+     time: Res<Time>,
+     config: Res<Config>,
+@@ -516,7 +647,14 @@ pub(super) fn swiping_timeout(
+     const MIN_VELOCITY_PX: f64 = 5.0;
+     let viewport_width = f64::from(active_display.bounds().width());
+ 
+-    for (entity, scroll) in strips {
++    for (entity, scroll, active) in strips {
++        if scroll.settling != Settling::No {
++            // It ends in `swipe_settled`, or here when its strip is left.
++            if !active && let Ok(mut entity_commands) = commands.get_entity(entity) {
++                entity_commands.try_remove::<Scrolling>();
++            }
++            continue;
++        }
+         let since_last_event = time.elapsed().abs_diff(scroll.last_event);
+         if since_last_event > FINGER_LIFT_THRESHOLD {
+             if scroll.is_user_swiping {
+@@ -561,7 +699,8 @@ fn apply_inertia(
+ ) {
+     let dt = time.delta_secs_f64();
+     for (_, mut scroll) in &mut strips {
+-        if scroll.is_user_swiping || scroll.past_end().is_some() {
++        if scroll.is_user_swiping || scroll.past_end().is_some() || scroll.settling != Settling::No
++        {
+             continue;
+         }
+ 
+@@ -597,7 +736,11 @@ fn apply_snap_force(
+     let snap_threshold = SNAP_DISPLAY_RATIO * f64::from(viewport.width());
+ 
+     let (strip, position, ref mut scroll) = *strip;
+-    if scroll.is_user_swiping || scroll.past_end().is_some() || scroll.velocity.abs() > 0.5 {
++    if scroll.is_user_swiping
++        || scroll.past_end().is_some()
++        || scroll.velocity.abs() > 0.5
++        || scroll.settling != Settling::No
++    {
+         return;
+     }
+ 
+@@ -653,6 +796,187 @@ fn update_scrolling_bounds(
+     scroll.ends = Some((f64::from(min.min(max)), f64::from(max.max(min))));
+ }
+ 
++/// Where the strip can stop after a swipe: with the middle of a window at the
++/// middle of the display, or as near to that as the ends of the strip allow.
++#[derive(Clone, Copy, Debug)]
++struct SettlingPoint {
++    entity: Entity,
++    /// The offset with the window in the middle.
++    centered: i32,
++    /// The same, within the ends.
++    offset: i32,
++    focused: bool,
++}
++
++/// The stop nearest to `rest`, where the strip would come to rest by itself.
++/// Windows that share an end's offset: the focused one, then the most central.
++fn settling_point(rest: i32, points: impl Iterator<Item = SettlingPoint>) -> Option<SettlingPoint> {
++    points.min_by_key(|point| {
++        (
++            (point.offset - rest).abs(),
++            !point.focused,
++            (point.centered - rest).abs(),
++        )
++    })
++}
++
++/// A frame, `dt` long, of a strip `off` pixels from where it is to stop, going
++/// at `speed` pixels a second: critically damped at `rate`.
++fn settle(off: f64, speed: f64, rate: f64, dt: f64) -> (f64, f64) {
++    let carried = speed + rate * off;
++    let fading = (-rate * dt).exp();
++    (
++        (off + carried * dt) * fading,
++        (speed - rate * carried * dt) * fading,
++    )
++}
++
++/// With `swipe.gesture.center`, a swipe glides on to the window nearest to
++/// where it would have come to rest, instead of stopping between two.
++#[instrument(level = Level::TRACE, skip_all)]
++fn settle_swipe(
++    mut strip: BoundedScrollingStrip,
++    active_display: ActiveDisplay,
++    windows: Windows,
++    focus_history: Res<FocusHistory>,
++    config: Res<Config>,
++    time: Res<Time>,
++) {
++    /// Even with the longest glide a strip let go at rest gets there in 0.8 s.
++    const SLOWEST_RATE: f64 = 8.0;
++    const REST_PX: f64 = 1.0;
++    const REST_PX_PER_SEC: f64 = 20.0;
++
++    let (strip, ref mut scroll) = *strip;
++    if scroll.is_user_swiping || matches!(scroll.settling, Settling::No | Settling::Arrived(_)) {
++        return;
++    }
++    let viewport = active_display.actual_bounds(&config);
++    let scale =
++        f64::from(viewport.width()) * swipe_direction_modifier(config.swipe_gesture_direction());
++    let speed = scroll.velocity * scale;
++    let Some((min, max)) = scroll
++        .ends
++        // A strip that fits the display has nowhere to go.
++        .filter(|(min, max)| min < max && speed.is_finite() && scroll.position.is_finite())
++    else {
++        scroll.settling = Settling::No;
++        return;
++    };
++
++    let focused = windows.focused().map(|(_, entity)| entity);
++    let point = |entity: Entity| {
++        let left = windows.layout_position(entity)?.0.x;
++        let width = windows.moving_frame(entity)?.width();
++        let centered = viewport.center().x - (left + width / 2);
++        Some(SettlingPoint {
++            entity,
++            centered,
++            offset: round_px(f64::from(centered).clamp(min, max)),
++            focused: focused == Some(entity),
++        })
++    };
++    let target = if let Settling::To(entity) = scroll.settling {
++        point(entity)
++    } else {
++        // Exponential decay goes on for speed / rate.
++        let rest = scroll.position + speed / config.swipe_deceleration();
++        settling_point(
++            round_px(rest.clamp(min, max)),
++            strip.columns().filter_map(|column| {
++                let entity = focused
++                    .filter(|&focused| column.window_iter().any(|entity| entity == focused))
++                    .or_else(|| focus_history.last_focused_in(column))?;
++                point(entity)
++            }),
++        )
++    };
++    let Some(target) = target else {
++        scroll.settling = Settling::No;
++        return;
++    };
++
++    // At twice the rate of the glide the strip sets off as fast as the fingers
++    // left it and slows down from there.
++    let rate = (2.0 * config.swipe_deceleration()).max(SLOWEST_RATE);
++    let dt = time.delta_secs_f64().min(MAX_STEP_SECS);
++    let end = f64::from(target.offset);
++    let (off, speed) = settle(scroll.position - end, speed, rate, dt);
++    if off.abs() < REST_PX && speed.abs() < REST_PX_PER_SEC {
++        scroll.position = end;
++        scroll.velocity = 0.0;
++        scroll.settling = Settling::Arrived(target.entity);
++    } else {
++        scroll.position = end + off;
++        scroll.velocity = speed / scale;
++        scroll.settling = Settling::To(target.entity);
++    }
++}
++
++/// Focuses the window a swipe stopped at. The pointer comes along when it is
++/// asked to follow the focus and is not over the window already; left over
++/// another window, its next move would give that one the focus.
++#[instrument(level = Level::TRACE, skip_all)]
++fn swipe_settled(
++    strip: Single<
++        (Entity, &LayoutStrip, &Position, &Scrolling),
++        (With<ActiveWorkspaceMarker>, Without<Window>),
++    >,
++    windows: Windows,
++    window_manager: Res<WindowManager>,
++    config: Res<Config>,
++    mut global_state: GlobalState,
++    mut commands: Commands,
++) {
++    let (strip_entity, strip, position, scroll) = *strip;
++    let Settling::Arrived(target) = scroll.settling else {
++        return;
++    };
++    if let Ok(mut entity_commands) = commands.get_entity(strip_entity) {
++        entity_commands.try_remove::<Scrolling>();
++    }
++
++    let frame = |entity: Entity| {
++        let origin = windows.layout_position(entity)?.0 + position.0;
++        let size = windows.moving_frame(entity)?.size();
++        Some(IRect::from_corners(origin, origin + size))
++    };
++    let pointer = window_manager.cursor_position().map(origin_from);
++    let under_pointer = |frame: IRect| pointer.is_some_and(|pointer| frame.contains(pointer));
++
++    let focused = windows.focused();
++    if focused
++        .is_some_and(|(window, entity)| !strip.contains(entity) && under_pointer(window.frame()))
++    {
++        // A floating window in use, in front of the strip.
++        return;
++    }
++    // In a stack, the window under the pointer.
++    let target = strip
++        .index_of(target)
++        .and_then(|index| strip.get(index))
++        .ok()
++        .and_then(|column| {
++            column
++                .window_iter()
++                .filter(|&entity| !strip.tabbed(entity) && !strip.is_parked_tab(entity))
++                .find(|&entity| frame(entity).is_some_and(under_pointer))
++        })
++        .unwrap_or(target);
++    let (Some(window), Some(frame)) = (windows.get(target), frame(target)) else {
++        return;
++    };
++    if focused.is_none_or(|(_, entity)| entity != target) {
++        // As with focus that follows the mouse: the strip stays where it is.
++        global_state.set_skip_reshuffle(true);
++        global_state.set_ffm_flag(Some(window.id()));
++        commands.focus_entity(target, false);
++    }
++    if config.mouse_follows_focus() && !under_pointer(frame) {
++        window_manager.warp_mouse(frame.center());
++    }
++}
++
+ #[instrument(level = Level::TRACE, skip_all)]
+ fn scrolling_integrator(
+     mut strip: Single<&mut Scrolling, With<LayoutStrip>>,
+@@ -669,7 +993,7 @@ fn scrolling_integrator(
+ 
+     let scroll = &mut *strip;
+     // Finger displacement is applied directly by swipe_gesture.
+-    if scroll.is_user_swiping || viewport_width <= 0.0 {
++    if scroll.is_user_swiping || viewport_width <= 0.0 || scroll.settling != Settling::No {
+         return;
+     }
+     let scale = viewport_width * direction_modifier;
+@@ -1044,6 +1368,7 @@ mod rubber_band_tests {
+                     last_event: Duration::ZERO,
+                     rubber_band: true,
+                     ends: Some((-400.0, 0.0)),
++                    settling: Settling::No,
+                 },
+             ))
+             .id();
 diff --git a/src/lua/api.rs b/src/lua/api.rs
-index e02dd9f..0af50f0 100644
+index e02dd9f..8883323 100644
 --- a/src/lua/api.rs
 +++ b/src/lua/api.rs
-@@ -774,11 +774,13 @@ fn config_to_lua_table(lua: &Lua, config: &Config) -> mlua::Result<Table> {
+@@ -755,6 +755,7 @@ fn config_to_lua_table(lua: &Lua, config: &Config) -> mlua::Result<Table> {
+         vertical: _,
+         paging: _,
+         page_distance_cm: _,
++        center: _,
+         haptics: _,
+         overview_fingers: _,
+     } = GestureOptions::default();
+@@ -768,17 +769,20 @@ fn config_to_lua_table(lua: &Lua, config: &Config) -> mlua::Result<Table> {
+     gesture.set("vertical", config.swipe_vertical())?;
+     gesture.set("paging", config.swipe_gesture_paging())?;
+     gesture.set("page_distance_cm", config.swipe_gesture_page_distance_cm())?;
++    gesture.set("center", config.swipe_gesture_center())?;
+     gesture.set("haptics", config.swipe_gesture_haptics())?;
+     gesture.set("overview_fingers", config.overview_gesture_fingers())?;
+     swipe.set("gesture", gesture)?;
  
      let ScrollOptions {
          window_step: _,

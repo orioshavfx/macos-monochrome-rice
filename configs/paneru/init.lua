@@ -34,7 +34,8 @@ paneru.setup {
     continuous = false,
     deceleration = 2.0, -- how soon a flick with three fingers comes to rest: 1 glides far, 10 stops at once
     -- vertical = true: three fingers up or down switch paneru's virtual workspaces.
-    gesture = { fingers_count = 3, vertical = false },
+    -- center = true: after a swipe the nearest window slides into the middle and gets the focus.
+    gesture = { fingers_count = 3, vertical = false, center = true },
     scroll = { horizontal = false, modifier = "alt", vertical_modifier = "shift" },
   },
 
