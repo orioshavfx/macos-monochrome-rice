@@ -111,7 +111,7 @@ Small fish functions for video work, in `configs/fish/functions`:
 | `chk FILE...` | show the codec, profile and size of each video |
 | `fit FILE [MB]` | compress a video to fit a size (20 MB if not given): H.264, two passes, saved next to it as `FILE_20mb.mp4` and copied to the clipboard, ready to paste into a chat |
 | `copyf FILE` | copy a file to the clipboard, like Cmd + C in Finder |
-| `toprores FILE...` | convert videos to ProRes 422 HQ with all readable audio tracks, saved as `FILE_prores.mov` |
+| `toprores FILE\|FOLDER...` | convert videos to ProRes 422 HQ with all readable audio tracks, saved as `FILE_prores.mov`. A folder converts every video in it (`toprores .` for this one); finished ones are skipped, and a notification comes at the end |
 | `newproj ae\|td "NAME"` | make a project folder for After Effects or TouchDesigner in `~/Documents/Projects`, with `footage` inside, and open it |
 
 `setup` opens Rice Settings.
